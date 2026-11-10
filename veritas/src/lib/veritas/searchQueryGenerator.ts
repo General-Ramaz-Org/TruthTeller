@@ -6,7 +6,8 @@ import type { ParsedClaim } from "./types";
  * and the normalized claim is always available as a fallback so we never
  * depend only on the model's phrasing.
  */
-export function generateSearchQueries(claim: ParsedClaim, maxQueries: number): string[] {
+/** `includeClaim`: also search the claim itself (used by deep checks). */
+export function generateSearchQueries(claim: ParsedClaim, maxQueries: number, includeClaim = false): string[] {
   const clean = (q: string) =>
     q
       .replace(/["“”]/g, "")
@@ -30,6 +31,6 @@ export function generateSearchQueries(claim: ParsedClaim, maxQueries: number): s
     if (out.length >= maxQueries) break;
     add(q);
   }
-  if (out.length === 0) add(claim.normalizedClaim);
+  if (out.length === 0 || (includeClaim && out.length < maxQueries)) add(claim.normalizedClaim);
   return out.slice(0, Math.max(1, maxQueries));
 }

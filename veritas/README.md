@@ -76,6 +76,61 @@ The model **proposes**; the gate **decides**, and can only downgrade.
 4. **TRUE/FALSE require weight ≥ 2 on that side** and no comparable opposing evidence (opposing ≥ 2 and more than half the winning weight ⇒ `CONFLICTING_EVIDENCE`).
 5. Evidence strength (Strong / Moderate / Limited) is derived from that weight and the number of independent sources. Veritas deliberately shows **no confidence percentage**: there is no calibration data to back one.
 
+### Results: the truth spectrum
+
+Every factual claim lands on one five-step spectrum. Only the ends are proven:
+
+```
+  TRUE ── LIKELY TRUE ── UNCERTAIN ── LIKELY FALSE ── FALSE
+ proven                                              proven
+```
+
+Each in-between result states its **basis**, strongest first (`src/lib/veritas/rating.ts`):
+
+| Basis | When | Example |
+|---|---|---|
+| Proven | Sources that meet the stakes rules settle it | Census.gov confirms a census figure → **True** |
+| Evidence that can't settle it | Sources lean one way but aren't the kind (or number) the stakes require, or reliable sources conflict | Only news reports a high-stakes statistic → **Likely true** |
+| Missing evidence | The claim would be widely documented if true, the searches worked, and no credible source reports it | "Facebook is committing a genocide" → **Likely false** |
+| AI judgment | No usable evidence at all; the AI's background judgment, labelled "not verified" | An obscure, possibly invented institute → **Likely false** or **Uncertain** |
+
+AI judgment never overrides evidence, and only the Proven basis produces True or False.
+
+Outside the spectrum:
+- **Not checkable** — opinion, prediction, question, ambiguous, not a claim, or private information.
+- **Couldn't check** — a search or AI step failed; not a judgment about the claim.
+
+**Flags** sit on top of any result. Today there is one: **Wrong source credited** (the figure is right but came from a different agency than the speaker named), shown as e.g. *True ⚠ Wrong source credited*.
+
+### Source rules by stakes (debate mode)
+
+Each claim is classified as **low**, **medium** or **high** stakes when it is extracted. The stakes decide which sources may settle it (`src/lib/veritas/sourcePolicy.ts`):
+
+| Stakes | Typical claims | Sources that can decide | Minimum |
+|---|---|---|---|
+| Low | Trivia, sports results, obvious facts | Any, as before (reference works, reputable sites) | weight 2 |
+| Medium | Historical or scientific facts used in an argument | Official sources, political offices, reference works | weight 3 (one official source or two reference works) |
+| High | Statistics, laws, policy, elections, public health, contested topics | **Official non-partisan sources only**: statistical and scientific agencies, courts, legislative records | weight 3 (one official source) |
+
+- High-stakes searches are limited to official sites (Tavily `include_domains`), using a registry of agencies (Census, BLS, CBP, FBI, CDC, NIH, courts, congress.gov and more). Wikipedia is skipped.
+- News outlets, fact-check sites and political offices (White House, members' and governors' pages) are shown **for context only** on medium and high-stakes claims. Think tanks and advocacy groups are never treated as official.
+- **Credited sources are checked.** If the speaker says "according to the FBI", Veritas also searches the FBI's own sites. If the number is right but only a different agency published it, the verdict is **MISLEADING** (reason `MISATTRIBUTED`). If the credited source can't be found publishing it, the result says so without claiming they didn't.
+
+### Search effort by difficulty
+
+Each claim is also labelled by **how hard the information is to find**. Difficulty decides how much searching happens, never how much proof is required (`src/lib/veritas/checkEffort.ts`):
+
+| Difficulty | Example | Check | Search effort |
+|---|---|---|---|
+| Easy | "Paris is the capital of France" | Quick | 1 search, fast model (smart model if high stakes) |
+| Standard | "The Civil Rights Act passed in 1964" | Standard | up to 3 searches |
+| Hard | "X border encounters in Texas from 2019 to 2025" | Deep | 4 searches, Tavily advanced depth, more results, longer excerpts |
+| Not public | "My opponent's cousin earns $90,000" | None | Immediate UNVERIFIED (`NOT_PUBLIC`) |
+
+- **Escalation:** if a check ends without enough evidence, Veritas steps up one level (quick → standard → deep) and searches again. Low-stakes claims never go deep.
+- **Time limit:** escalation only happens within the per-claim budget (`VERITAS_CLAIM_TIME_BUDGET_MS`, default 25 s). Live listening can pass a tighter `timeBudgetMs`.
+- The levels tried are shown on the result card and in `npm run eval:live` output.
+
 UNVERIFIED always carries a reason code: `OPINION`, `PREDICTION`, `QUESTION`, `AMBIGUOUS`, `NOT_A_CLAIM`, `INSUFFICIENT_EVIDENCE`, `CONFLICTING_EVIDENCE`, `NO_RESULTS`, `SEARCH_FAILED`, `LLM_FAILED`.
 
 ---

@@ -5,7 +5,6 @@ import type { ClaimResult } from "@/lib/veritas/types";
 import { cn } from "@/lib/utils";
 import { STRENGTH_LABEL } from "./labels";
 
-const THRESHOLD = 2;
 
 /**
  * Evidence balance: supporting weight grows left from the centre, contradicting
@@ -14,6 +13,8 @@ const THRESHOLD = 2;
  * TRUE or FALSE. Shown instead of an invented "confidence %".
  */
 export function EvidenceBalance({ result }: { result: ClaimResult }) {
+  const THRESHOLD = result.sourcePolicy?.minWeight ?? 2;
+  const stakes = result.stakes ?? "LOW";
   const { supportWeight: sw, contradictWeight: cw, independentSupporting: ns, independentContradicting: nc } = result.stats;
   const max = Math.max(8, sw, cw);
   const pct = (w: number) => `${(w / max) * 50}%`;
@@ -62,7 +63,11 @@ export function EvidenceBalance({ result }: { result: ClaimResult }) {
         </span>
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-faint">
-        Weight per independent source: primary or fact-checker 3, reference or news 2, general web 1, user-generated 0.5. Ticks mark the minimum of {THRESHOLD} needed for a verdict.
+        {stakes === "HIGH"
+          ? `Only official non-partisan sources count here (3 each). Ticks mark the minimum of ${THRESHOLD} needed for a verdict.`
+          : stakes === "MEDIUM"
+            ? `Counted: official sources 3, political offices and reference works 2, once per independent source. Ticks mark the minimum of ${THRESHOLD} needed for a verdict.`
+            : `Weight per independent source: official or fact-checker 3, reference or news 2, general web 1, user-generated 0.5. Ticks mark the minimum of ${THRESHOLD} needed for a verdict.`}
       </p>
     </div>
   );

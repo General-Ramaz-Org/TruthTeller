@@ -1,22 +1,28 @@
 import { TTLCache } from "./cache";
 import { parseClaims } from "./claimParser";
 import type { EngineConfig } from "./config";
-import { retrieveEvidence } from "./evidenceRetriever";
+import { applyRating } from "./rating";
+import { evaluatorTier, effortFor, LEVEL_MIN_REMAINING_MS, nextLevel, startLevel } from "./checkEffort";
+import { buildSearchPlan, retrieveEvidence, type RetrievalOptions } from "./evidenceRetriever";
 import { assessCheckability } from "./factCheckabilityClassifier";
 import type { LlmClient } from "./llm";
 import type { SearchProvider } from "./providers/webSearchProvider";
 import { clockResult, fromGate, unverifiedResult } from "./resultFormatter";
 import { generateSearchQueries } from "./searchQueryGenerator";
+import { officialSearchDomains, policyFor } from "./sourcePolicy";
 import { checkClockClaim, localParts, resolveTimezone } from "./temporal";
 import {
+  type CheckLevel,
+  type Leaning,
   type ClaimResult,
+  type Verdict,
   type ParsedClaim,
   type RawSearchResult,
   type VerificationEvent,
   type VerificationReport,
   VeritasError,
 } from "./types";
-import { applyEvidenceGate, assessEvidence } from "./verdictEngine";
+import { applyEvidenceGate, assessEvidence, evaluateAttribution } from "./verdictEngine";
 import { errorMessage, fnv1a, mapWithConcurrency, randomId } from "./util";
 
 export interface EngineDeps {
@@ -33,6 +39,8 @@ export interface VerifyOptions {
   timezone?: string;
   onEvent?: (e: VerificationEvent) => void;
   signal?: AbortSignal;
+  /** Per-claim time budget override (e.g. a tighter one for live listening). */
+  timeBudgetMs?: number;
 }
 
 export function validateInput(raw: unknown, maxChars: number): string {
@@ -64,12 +72,12 @@ export async function verifyText(input: unknown, deps: EngineDeps, opts: VerifyO
   } catch (err) {
     emit({ type: "stage", stage: "ANALYZING", status: "done", detail: "Claim analysis failed" });
     const claim = fallbackClaim(text);
-    const result = unverifiedResult({
+    const result = applyRating(unverifiedResult({
       claim,
       verifiedAt: now.toISOString(),
       reasonCode: "LLM_FAILED",
       explanation: `The language model could not analyze this statement (${errorMessage(err).slice(0, 120)}). No verdict was produced.`,
-    });
+    }), claim);
     emit({ type: "claim_result", result });
     return finish([result]);
   }
@@ -80,7 +88,7 @@ export async function verifyText(input: unknown, deps: EngineDeps, opts: VerifyO
   emit({ type: "stage", stage: "ANALYZING", status: "done", detail: `Found ${claims.length} proposition${claims.length === 1 ? "" : "s"}` });
   emit({ type: "claims", claims: claims.map(({ id, normalizedClaim, category }) => ({ id, normalizedClaim, category })) });
 
-  const results = await mapWithConcurrency(claims, 3, (c) => verifyClaim(c, deps, { now, timezone, emit, signal: opts.signal }));
+  const results = await mapWithConcurrency(claims, 3, (c) => verifyClaim(c, deps, { now, timezone, emit, signal: opts.signal, timeBudgetMs: opts.timeBudgetMs }));
   return finish(results);
 
   function finish(results: ClaimResult[]): VerificationReport {
@@ -107,6 +115,17 @@ function fallbackClaim(text: string): ParsedClaim {
     originalText: text,
     normalizedClaim: text,
     category: "AMBIGUOUS",
+    domain: "OTHER",
+    stakes: "MEDIUM",
+    stakesReason: "",
+    difficulty: "STANDARD",
+    difficultyReason: "",
+    widelyReportedIfTrue: false,
+    priorLeaning: "UNCERTAIN",
+    priorReason: "",
+    attributedSource: null,
+    attributedDomains: [],
+    authoritySources: [],
     categoryReason: "",
     ambiguityNote: null,
     timeSensitivity: "NONE",
@@ -121,6 +140,7 @@ interface ClaimContext {
   timezone: string;
   emit: (e: VerificationEvent) => void;
   signal?: AbortSignal;
+  timeBudgetMs?: number;
 }
 
 /** Verify one already-extracted claim. Reusable by a streaming/live pipeline. */
@@ -130,8 +150,9 @@ export async function verifyClaim(claimIn: ParsedClaim, deps: EngineDeps, ctx: C
   const verifiedAt = now.toISOString();
   const decision = assessCheckability(claimIn);
   const claim: ParsedClaim = { ...claimIn, category: decision.category };
-  const done = (r: ClaimResult) => {
-    r.timings.totalMs = Date.now() - t0;
+  const done = (raw: ClaimResult) => {
+    const r = applyRating(raw, claim);
+    r.timings = { ...r.timings, totalMs: Date.now() - t0 };
     emit({ type: "claim_result", result: r });
     return r;
   };
@@ -148,11 +169,25 @@ export async function verifyClaim(claimIn: ParsedClaim, deps: EngineDeps, ctx: C
     return done(clockResult({ claim, verifiedAt, verdict: r.verdict ?? "UNVERIFIED", explanation: r.explanation, evidence: r.evidence }));
   }
 
-  const cacheKey = `${fnv1a(claim.normalizedClaim.toLowerCase().replace(/[^a-z0-9 ]/g, ""))}|${claim.timeSensitivity === "TIME_SENSITIVE" ? timezone : ""}`;
+  const cacheKey = `${fnv1a(claim.normalizedClaim.toLowerCase().replace(/[^a-z0-9 ]/g, ""))}|${claim.stakes}|${(claim.attributedSource ?? "").toLowerCase()}|${claim.timeSensitivity === "TIME_SENSITIVE" ? timezone : ""}`;
   const hit = deps.resultCache?.get(cacheKey);
   if (hit) {
     emit({ type: "stage", stage: "SEARCHING", status: "skipped", claimId: claim.id, detail: `Reused a verification from ${new Date(hit.verifiedAt).toLocaleTimeString("en-US", { timeZone: timezone })} (cache)` });
     return done({ ...hit, claimId: claim.id, originalClaim: claim.originalText, cached: true, timings: { ...hit.timings } });
+  }
+
+  if (claim.difficulty === "NOT_PUBLIC") {
+    emit({ type: "stage", stage: "SEARCHING", status: "skipped", claimId: claim.id, detail: "Not publicly available information — no search run" });
+    return done(
+      unverifiedResult({
+        claim,
+        verifiedAt,
+        reasonCode: "NOT_PUBLIC",
+        explanation:
+          (claim.difficultyReason ? `${claim.difficultyReason} ` : "") +
+          "This isn't the kind of information that's published publicly, so Veritas can't check it against evidence.",
+      }),
+    );
   }
 
   if (deps.providers.length === 0) {
@@ -160,26 +195,89 @@ export async function verifyClaim(claimIn: ParsedClaim, deps: EngineDeps, ctx: C
     return done(unverifiedResult({ claim, verifiedAt, reasonCode: "SEARCH_FAILED", explanation: "No evidence source is configured, so this claim can't be checked." }));
   }
 
-  const queries = generateSearchQueries(claim, deps.config.maxQueriesPerClaim);
+  // Start at the level the difficulty suggests; step up while evidence falls short and time allows.
+  const budget = ctx.timeBudgetMs ?? deps.config.claimTimeBudgetMs;
+  const checkPath: CheckLevel[] = [];
+  let level: CheckLevel | null = startLevel(claim.difficulty, claim.stakes);
+  let result: ClaimResult | null = null;
+  const totals = { searchMs: 0, evaluateMs: 0 };
+  const errors: string[] = [];
+
+  while (level) {
+    checkPath.push(level);
+    const attempt = await runCheck(claim, level, deps, ctx);
+    totals.searchMs += attempt.result.timings.searchMs;
+    totals.evaluateMs += attempt.result.timings.evaluateMs;
+    errors.push(...attempt.result.providerErrors);
+    result = attempt.result;
+
+    const shortOfEvidence = result.verdict === "UNVERIFIED" && (result.reasonCode === "INSUFFICIENT_EVIDENCE" || result.reasonCode === "NO_RESULTS");
+    const next: CheckLevel | null = shortOfEvidence ? nextLevel(level, claim.stakes) : null;
+    if (!next) break;
+    const remaining = budget - (Date.now() - t0);
+    if (remaining < LEVEL_MIN_REMAINING_MS[next]) {
+      emit({ type: "stage", stage: "SEARCHING", status: "skipped", claimId: claim.id, detail: `Time limit reached, no ${LEVEL_LABEL[next].toLowerCase()}` });
+      break;
+    }
+    emit({ type: "stage", stage: "SEARCHING", status: "start", claimId: claim.id, detail: `Not enough evidence yet, escalating to a ${LEVEL_LABEL[next].toLowerCase()}` });
+    level = next;
+  }
+
+  const final: ClaimResult = {
+    ...result!,
+    checkPath,
+    providerErrors: [...new Set(errors)],
+    timings: { searchMs: totals.searchMs, evaluateMs: totals.evaluateMs, totalMs: 0 },
+  };
+  if (final.reasonCode !== "LLM_FAILED" && final.reasonCode !== "SEARCH_FAILED") {
+    const ttl = claim.timeSensitivity === "TIME_SENSITIVE" ? deps.config.cacheTtlTimeSensitiveMs : deps.config.cacheTtlStableMs;
+    deps.resultCache?.set(cacheKey, final, ttl);
+  }
+  return done(final);
+}
+
+const LEVEL_LABEL: Record<CheckLevel, string> = { QUICK: "Quick check", STANDARD: "Standard check", DEEP: "Deep check" };
+
+/** One search + evaluation pass at a given check level. Emits real progress events. */
+async function runCheck(claim: ParsedClaim, level: CheckLevel, deps: EngineDeps, ctx: ClaimContext): Promise<{ result: ClaimResult }> {
+  const { emit, now, timezone } = ctx;
+  const verifiedAt = now.toISOString();
+  const effort = effortFor(level, deps.config);
+  const queries = generateSearchQueries(claim, effort.maxQueries, effort.includeClaimQuery);
+  const policy = policyFor(claim.stakes);
+  const { attributionDomains, authorityDomains } = officialSearchDomains(claim);
+  const plan = buildSearchPlan({ queries, stakes: claim.stakes, authorityDomains, attributionDomains });
+  const officialSteps = plan.filter((p) => p.includeDomains).length;
   emit({
     type: "stage",
     stage: "SEARCHING",
     status: "start",
     claimId: claim.id,
-    detail: `${queries.length} quer${queries.length === 1 ? "y" : "ies"} → ${deps.providers.map((p) => p.name).join(", ")}`,
+    detail:
+      `${LEVEL_LABEL[level]}: ${plan.length} search${plan.length === 1 ? "" : "es"}` +
+      (officialSteps ? `, ${officialSteps} limited to official sites` : "") +
+      (claim.attributedSource ? `, checking ${claim.attributedSource}` : ""),
   });
-  const retrieval = await retrieveEvidence(deps.providers, {
-    queries,
+  const baseOpts: Omit<RetrievalOptions, "plan"> = {
     primaryQuery: claim.normalizedClaim,
     entities: claim.keyEntities,
-    resultsPerQuery: deps.config.resultsPerQuery,
-    maxSources: deps.config.maxSourcesPerClaim,
-    maxExcerptChars: deps.config.maxExcerptChars,
+    useReference: claim.stakes !== "HIGH",
+    attributionDomains,
+    resultsPerQuery: effort.resultsPerQuery,
+    searchDepth: effort.searchDepth,
+    maxSources: effort.maxSources,
+    maxExcerptChars: effort.maxExcerptChars,
     signal: ctx.signal,
     searchCache: deps.searchCache,
     searchCacheTtlMs: deps.config.searchCacheTtlMs,
     now: () => new Date(),
-  });
+  };
+  let retrieval = await retrieveEvidence(deps.providers, { ...baseOpts, plan });
+  // Official-only searches found nothing: widen once. Only official pages in the wider results can still decide.
+  if (retrieval.records.length === 0 && officialSteps > 0 && retrieval.callsFailed < retrieval.callsAttempted) {
+    const wider = await retrieveEvidence(deps.providers, { ...baseOpts, useReference: true, plan: queries.slice(0, 2).map((query) => ({ query, purpose: "general" as const })) });
+    retrieval = { ...wider, ms: retrieval.ms + wider.ms, providerErrors: [...retrieval.providerErrors, ...wider.providerErrors] };
+  }
   emit({
     type: "stage",
     stage: "SEARCHING",
@@ -190,28 +288,30 @@ export async function verifyClaim(claimIn: ParsedClaim, deps: EngineDeps, ctx: C
   const common = {
     claim,
     verifiedAt,
-    searchQueries: queries,
+    searchQueries: plan.map((p) => (p.includeDomains ? `${p.query}  [${p.purpose === "attribution" ? "credited source" : "official sites"}: ${p.includeDomains.slice(0, 4).join(", ")}${p.includeDomains.length > 4 ? ", …" : ""}]` : p.query)),
     providersUsed: retrieval.providersUsed,
     providerErrors: retrieval.providerErrors,
     timings: { searchMs: retrieval.ms, evaluateMs: 0, totalMs: 0 },
   };
 
   if (retrieval.callsAttempted > 0 && retrieval.callsFailed === retrieval.callsAttempted) {
-    return done(unverifiedResult({ ...common, reasonCode: "SEARCH_FAILED", explanation: "Every evidence search failed (network or API error), so no verdict was produced." }));
+    return { result: unverifiedResult({ ...common, reasonCode: "SEARCH_FAILED", explanation: "Every evidence search failed (network or API error), so no verdict was produced." }) };
   }
   if (retrieval.records.length === 0) {
-    return done(unverifiedResult({ ...common, reasonCode: "NO_RESULTS", explanation: "The searches returned no usable sources for this claim, so it can't be verified." }));
+    return { result: unverifiedResult({ ...common, reasonCode: "NO_RESULTS", explanation: "The searches returned no usable sources for this claim, so it can't be verified." }) };
   }
 
   emit({ type: "stage", stage: "EVALUATING", status: "start", claimId: claim.id, detail: `Comparing ${retrieval.records.length} sources against the claim` });
-  let result: ClaimResult;
   try {
     const { assessment, ms } = await assessEvidence(deps.llm, claim.normalizedClaim, retrieval.records, {
       currentDate: localParts(now, timezone).long,
+      attributedSource: claim.attributedSource,
+      tier: evaluatorTier(level, claim.stakes),
       signal: ctx.signal,
     });
     common.timings.evaluateMs = ms;
-    const gate = applyEvidenceGate(retrieval.records, assessment, deps.config.minDecisiveWeight);
+    const gate = applyEvidenceGate(retrieval.records, assessment, policy);
+    const attribution = evaluateAttribution(claim.attributedSource, attributionDomains, gate);
     emit({
       type: "stage",
       stage: "EVALUATING",
@@ -220,21 +320,24 @@ export async function verifyClaim(claimIn: ParsedClaim, deps: EngineDeps, ctx: C
       detail: `${gate.supportGroups} supporting and ${gate.contradictGroups} contradicting independent sources`,
     });
     emit({ type: "stage", stage: "GENERATING", status: "start", claimId: claim.id });
-    result = fromGate({ ...common, gate, modelProposed: assessment.verdict });
+    const result = fromGate({
+      ...common,
+      gate,
+      attribution,
+      modelProposed: assessment.verdict as Verdict,
+      leaning: { leaning: assessment.leaning as Leaning, reason: assessment.leaning_reason },
+    });
+    emit({ type: "stage", stage: "GENERATING", status: "done", claimId: claim.id, detail: result.verdict });
+    return { result };
   } catch (err) {
     emit({ type: "stage", stage: "EVALUATING", status: "done", claimId: claim.id, detail: "Evidence evaluation failed" });
-    return done(
-      unverifiedResult({
+    return {
+      result: unverifiedResult({
         ...common,
         records: retrieval.records,
         reasonCode: "LLM_FAILED",
         explanation: `Sources were retrieved, but the evaluation step failed (${errorMessage(err).slice(0, 120)}). No verdict was produced.`,
       }),
-    );
+    };
   }
-  emit({ type: "stage", stage: "GENERATING", status: "done", claimId: claim.id, detail: result.verdict });
-
-  const ttl = claim.timeSensitivity === "TIME_SENSITIVE" ? deps.config.cacheTtlTimeSensitiveMs : deps.config.cacheTtlStableMs;
-  deps.resultCache?.set(cacheKey, result, ttl);
-  return done(result);
 }

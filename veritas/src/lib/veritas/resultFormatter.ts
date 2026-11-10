@@ -1,5 +1,8 @@
+import { policyFor } from "./sourcePolicy";
 import type { AssessedSource, GateOutcome } from "./verdictEngine";
 import type {
+  AttributionResult,
+  CheckLevel,
   ClaimResult,
   EvidenceRecord,
   EvidenceStrength,
@@ -13,11 +16,14 @@ import type {
 
 const STANCE_ORDER: Record<string, number> = { SUPPORTS: 0, CONTRADICTS: 0, INSUFFICIENT: 1, UNASSESSED: 2, IRRELEVANT: 3 };
 
+/** Whether a source is shown in the main evidence list: decisive stances first, then context stances. */
+const rank = (c: SourceCitation) => (STANCE_ORDER[c.stance] ?? 9) * 2 + (c.countsTowardVerdict ? 0 : 1);
+
 /** Build citations strictly from retrieved records. Model text can only choose a stance and a verified quote. */
 export function toCitations(sources: AssessedSource[], explanation: string): SourceCitation[] {
   const cited = new Set((explanation.match(/\bS\d{1,2}\b/g) ?? []).map((x) => x.toUpperCase()));
   return sources
-    .map(({ record, stance, quote, quoteVerified, rationale }) => ({
+    .map(({ record, stance, quote, quoteVerified, rationale, countsTowardVerdict }) => ({
       id: record.id,
       title: record.title,
       url: record.url,
@@ -34,8 +40,10 @@ export function toCitations(sources: AssessedSource[], explanation: string): Sou
       provider: record.provider,
       independenceGroup: record.independenceGroup,
       cited: cited.has(record.id) && (stance === "SUPPORTS" || stance === "CONTRADICTS"),
+      countsTowardVerdict,
+      matchesAttribution: record.matchesAttribution,
     }))
-    .sort((a, b) => (STANCE_ORDER[a.stance] ?? 9) - (STANCE_ORDER[b.stance] ?? 9) || Number(b.cited) - Number(a.cited));
+    .sort((a, b) => rank(a) - rank(b) || Number(b.matchesAttribution) - Number(a.matchesAttribution) || Number(b.cited) - Number(a.cited));
 }
 
 interface Common {
@@ -45,6 +53,8 @@ interface Common {
   providersUsed?: ProviderName[];
   providerErrors?: string[];
   timings?: { searchMs: number; evaluateMs: number; totalMs: number };
+  attribution?: AttributionResult | null;
+  checkPath?: CheckLevel[];
 }
 
 function base(c: Common) {
@@ -53,6 +63,19 @@ function base(c: Common) {
     originalClaim: c.claim.originalText,
     normalizedClaim: c.claim.normalizedClaim,
     category: c.claim.category,
+    domain: c.claim.domain,
+    stakes: c.claim.stakes,
+    stakesReason: c.claim.stakesReason,
+    difficulty: c.claim.difficulty,
+    checkPath: c.checkPath ?? [],
+    sourcePolicy: policyFor(c.claim.stakes),
+    // Placeholder; the engine places every result on the spectrum before returning it (see rating.ts).
+    rating: "UNCERTAIN" as const,
+    ratingBasis: "NONE" as const,
+    ratingNote: "",
+    flags: [],
+    modelLeaning: null as ClaimResult["modelLeaning"],
+    attribution: c.attribution ?? null,
     ambiguityNote: c.claim.ambiguityNote,
     searchQueries: c.searchQueries ?? [],
     providersUsed: c.providersUsed ?? [],
@@ -64,13 +87,16 @@ function base(c: Common) {
   };
 }
 
-export function fromGate(c: Common & { gate: GateOutcome; modelProposed: Verdict }): ClaimResult {
+export function fromGate(c: Common & { gate: GateOutcome; modelProposed: Verdict; leaning?: ClaimResult["modelLeaning"] }): ClaimResult {
+  // The fact checks out but the speaker credited the wrong source: flag it.
+  const misattributed = c.gate.verdict === "TRUE" && c.attribution?.status === "MISATTRIBUTED";
   return {
     ...base(c),
-    verdict: c.gate.verdict,
-    reasonCode: c.gate.reasonCode,
+    verdict: misattributed ? "MISLEADING" : c.gate.verdict,
+    reasonCode: misattributed ? "MISATTRIBUTED" : c.gate.reasonCode,
     evidenceStrength: c.gate.evidenceStrength,
-    explanation: c.gate.explanation,
+    explanation: misattributed ? `${c.gate.explanation} However, the speaker credited the wrong source: ${c.attribution!.note}` : c.gate.explanation,
+    modelLeaning: c.gate.verdict === "UNVERIFIED" ? (c.leaning ?? null) : null,
     gateNote: c.gate.gateNote,
     modelProposedVerdict: c.modelProposed,
     sources: toCitations(c.gate.sources, c.gate.explanation),
@@ -93,6 +119,7 @@ export function unverifiedResult(
     quote: null,
     quoteVerified: false,
     rationale: null,
+    countsTowardVerdict: false,
   }));
   return {
     ...base(c),
@@ -117,7 +144,10 @@ export function clockResult(c: Common & { verdict: Verdict; explanation: string;
     explanation: c.explanation,
     gateNote: null,
     modelProposedVerdict: null,
-    sources: toCitations([{ record: c.evidence, stance, quote: c.evidence.excerpt, quoteVerified: true, rationale: "Checked against the runtime clock." }], "S1"),
+    sources: toCitations(
+      [{ record: c.evidence, stance, quote: c.evidence.excerpt, quoteVerified: true, rationale: "Checked against the runtime clock.", countsTowardVerdict: stance !== "INSUFFICIENT" }],
+      "S1",
+    ),
     stats: {
       sourcesConsidered: 1,
       independentSupporting: stance === "SUPPORTS" ? 1 : 0,
@@ -128,6 +158,16 @@ export function clockResult(c: Common & { verdict: Verdict; explanation: string;
   };
 }
 
+const RATING_TEXT: Record<ClaimResult["rating"], string> = {
+  TRUE: "True",
+  LIKELY_TRUE: "Likely true",
+  UNCERTAIN: "Uncertain",
+  LIKELY_FALSE: "Likely false",
+  FALSE: "False",
+  NOT_CHECKABLE: "Not checkable",
+  COULD_NOT_CHECK: "Couldn't check",
+};
+
 /** Plain-text rendering used for "Copy result". */
 export function reportToText(report: VerificationReport): string {
   const lines: string[] = [`Veritas verification — ${new Date(report.verifiedAt).toLocaleString("en-US", { timeZone: report.timezone })} (${report.timezone})`];
@@ -135,8 +175,10 @@ export function reportToText(report: VerificationReport): string {
   lines.push(`Input: "${report.input}"`, "");
   for (const c of report.claims) {
     lines.push(`Claim: ${c.normalizedClaim}`);
-    lines.push(`Verdict: ${c.verdict}${c.verdict === "UNVERIFIED" ? ` (${c.reasonCode})` : ""} · Evidence strength: ${c.evidenceStrength}`);
+    lines.push(`Result: ${RATING_TEXT[c.rating]}${c.flags.length ? ` (${c.flags.map((f) => f.label).join(", ")})` : ""}, ${c.stakes.toLowerCase()} stakes`);
+    lines.push(`Basis: ${c.ratingNote}`);
     lines.push(`Why: ${c.explanation}`);
+    if (c.attribution) lines.push(`Source cited by speaker: ${c.attribution.claimedSource} (${c.attribution.status.replace("_", " ").toLowerCase()})`);
     const relevant = c.sources.filter((s) => s.stance === "SUPPORTS" || s.stance === "CONTRADICTS");
     for (const s of relevant) lines.push(`  [${s.id}] ${s.stance} — ${s.publisher}: ${s.title}${s.url ? ` <${s.url}>` : ""}`);
     lines.push("");

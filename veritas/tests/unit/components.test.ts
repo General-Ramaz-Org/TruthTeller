@@ -24,6 +24,17 @@ const baseClaim: ParsedClaim = {
   originalText: "x",
   normalizedClaim: "Paris is the capital of France.",
   category: "FACTUAL",
+  domain: "OTHER",
+  stakes: "LOW",
+  stakesReason: "",
+  difficulty: "STANDARD",
+  difficultyReason: "",
+  widelyReportedIfTrue: false,
+  priorLeaning: "UNCERTAIN",
+  priorReason: "",
+  attributedSource: null,
+  attributedDomains: [],
+  authoritySources: [],
   categoryReason: "",
   ambiguityNote: null,
   timeSensitivity: "NONE",
@@ -72,7 +83,7 @@ describe("evidence retrieval hygiene", () => {
       hit("https://example.com/page", "Some useful content about the subject at hand, longer version."),
       hit("https://ok.org/a", "<script>alert(1)</script> Clean <b>text</b> here about the subject."),
     ]);
-    const r = await retrieveEvidence([p], { queries: ["q"], primaryQuery: "q", entities: [], resultsPerQuery: 5, maxSources: 8, maxExcerptChars: 500 });
+    const r = await retrieveEvidence([p], { plan: [{ query: "q", purpose: "general" }], useReference: true, primaryQuery: "q", entities: [], resultsPerQuery: 5, maxSources: 8, maxExcerptChars: 500 });
     assert.equal(r.records.length, 2);
     assert.equal(r.records[0].url, "https://example.com/page");
     assert.match(r.records[0].excerpt, /longer version/);
@@ -205,6 +216,16 @@ describe("checkability guard-rails", () => {
   });
   it("demotes clock claims with no interpretable value", () => {
     assert.equal(assessCheckability({ ...baseClaim, timeSensitivity: "CURRENT_CLOCK" }).reasonCode, "AMBIGUOUS");
+  });
+  it("treats a statement about a private person mislabelled NOT_A_CLAIM as NOT_PUBLIC", () => {
+    const d = assessCheckability({ ...baseClaim, category: "NOT_A_CLAIM", normalizedClaim: "My debate partner's older brother earns $90,000 a year." });
+    assert.equal(d.reasonCode, "NOT_PUBLIC");
+    assert.equal(d.checkable, false);
+    assert.equal(assessCheckability({ ...baseClaim, category: "NOT_A_CLAIM", normalizedClaim: "I earn $50,000 a year." }).reasonCode, "NOT_PUBLIC");
+  });
+  it("keeps real non-claims as NOT_A_CLAIM", () => {
+    assert.equal(assessCheckability({ ...baseClaim, category: "NOT_A_CLAIM", normalizedClaim: "Hello there, how are you?" }).reasonCode, "NOT_A_CLAIM");
+    assert.equal(assessCheckability({ ...baseClaim, category: "NOT_A_CLAIM", normalizedClaim: "Please check my homework." }).reasonCode, "NOT_A_CLAIM");
   });
 });
 

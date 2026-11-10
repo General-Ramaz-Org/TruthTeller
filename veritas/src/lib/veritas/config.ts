@@ -10,8 +10,8 @@ export interface EngineConfig {
   searchTimeoutMs: number;
   llmTimeoutMs: number;
   llmRetries: number;
-  /** Minimum independent evidence weight required to return TRUE or FALSE. */
-  minDecisiveWeight: number;
+  /** Time budget per claim; escalating to a deeper check only happens within it. */
+  claimTimeBudgetMs: number;
   cacheTtlStableMs: number;
   cacheTtlTimeSensitiveMs: number;
   searchCacheTtlMs: number;
@@ -34,7 +34,7 @@ export function loadEngineConfig(overrides: Partial<EngineConfig> = {}): EngineC
     searchTimeoutMs: num("VERITAS_SEARCH_TIMEOUT_MS", 8000),
     llmTimeoutMs: num("VERITAS_LLM_TIMEOUT_MS", 30000),
     llmRetries: 2,
-    minDecisiveWeight: 2,
+    claimTimeBudgetMs: num("VERITAS_CLAIM_TIME_BUDGET_MS", 25000),
     cacheTtlStableMs: num("VERITAS_CACHE_TTL_MS", 6 * 60 * 60 * 1000),
     cacheTtlTimeSensitiveMs: 10 * 60 * 1000,
     searchCacheTtlMs: 60 * 60 * 1000,

@@ -18,7 +18,10 @@
   --color-ice-deep: #6f97e6;
   --color-true: #43d197;
   --color-false: #f2646f;
-  --color-unverified: #e9b14d;
+  --color-likely-true: #8fcfae;
+  --color-likely-false: #ec9aa1;
+  --color-misleading: #eea63f;
+  --color-unverified: #9aa6bd;
 
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;

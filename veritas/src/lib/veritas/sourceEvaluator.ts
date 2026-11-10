@@ -1,3 +1,4 @@
+import { agencyForHost, isPoliticalOffice } from "./sourcePolicy";
 import type { EvidenceRecord, SourceTier } from "./types";
 import { jaccard, registrableDomain, wordShingles } from "./util";
 
@@ -9,7 +10,6 @@ import { jaccard, registrableDomain, wordShingles } from "./util";
 
 const KNOWN: Record<string, { tier: SourceTier; name: string }> = {
   "archives.gov": { tier: "PRIMARY", name: "U.S. National Archives" },
-  "whitehouse.gov": { tier: "PRIMARY", name: "The White House" },
   "nasa.gov": { tier: "PRIMARY", name: "NASA" },
   "loc.gov": { tier: "PRIMARY", name: "Library of Congress" },
   "si.edu": { tier: "PRIMARY", name: "Smithsonian Institution" },
@@ -66,6 +66,7 @@ const KNOWN: Record<string, { tier: SourceTier; name: string }> = {
 
 export const TIER_WEIGHT: Record<SourceTier, number> = {
   PRIMARY: 3,
+  GOV_POLITICAL: 2,
   FACT_CHECK: 3,
   REFERENCE: 2,
   NEWS: 2,
@@ -75,6 +76,7 @@ export const TIER_WEIGHT: Record<SourceTier, number> = {
 
 const TIER_REASON: Record<SourceTier, string> = {
   PRIMARY: "Official or primary source",
+  GOV_POLITICAL: "Official political office — speaks for an administration or politician",
   FACT_CHECK: "Established fact-checking organization",
   REFERENCE: "Established reference work",
   NEWS: "Established news organization",
@@ -93,6 +95,12 @@ export function assessSource(
   publisherHint?: string,
 ): { tier: SourceTier; tierReason: string; publisher: string } {
   const reg = registrableDomain(host);
+  if (isPoliticalOffice(host)) {
+    const name = /whitehouse/.test(host) ? "The White House" : publisherHint ?? host.replace(/^www\./, "");
+    return { tier: "GOV_POLITICAL", tierReason: TIER_REASON.GOV_POLITICAL, publisher: name };
+  }
+  const agency = agencyForHost(host);
+  if (agency) return { tier: "PRIMARY", tierReason: "Official non-partisan agency or institution", publisher: agency.name };
   const known = KNOWN[reg] ?? KNOWN[host];
   if (known) return { tier: known.tier, tierReason: TIER_REASON[known.tier], publisher: known.name };
 

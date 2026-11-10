@@ -6,8 +6,9 @@ const badgeVariants = cva("inline-flex items-center gap-1 rounded-md border px-1
   variants: {
     tone: {
       neutral: "border-rule text-muted",
-      true: "border-true/35 bg-true/10 text-true",
-      false: "border-false/35 bg-false/10 text-false",
+      pos: "border-true/35 bg-true/10 text-true",
+      neg: "border-false/35 bg-false/10 text-false",
+      misleading: "border-misleading/40 bg-misleading/10 text-misleading",
       unverified: "border-unverified/35 bg-unverified/10 text-unverified",
       ice: "border-ice/30 bg-ice/10 text-ice",
     },

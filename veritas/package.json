@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test \"tests/unit/**/*.test.ts\"",
+    "test": "tsx --test tests/unit/*.test.ts",
     "eval:live": "tsx tests/live/runLiveEval.ts"
   },
   "dependencies": {

@@ -4,6 +4,21 @@ import { HttpError, fetchWithTimeout, sanitizeText, withRetry } from "../util";
 export interface SearchOptions {
   limit: number;
   signal?: AbortSignal;
+  /** Restrict results to these sites (and their subdomains). */
+  includeDomains?: string[];
+  /** "advanced" = slower, more thorough search (Tavily only). */
+  depth?: "basic" | "advanced";
+}
+
+export function hostMatchesAny(url: string, domains: string[] | undefined): boolean {
+  if (!domains || domains.length === 0) return true;
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return false;
+  }
+  return domains.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
 export interface SearchProvider {
@@ -26,7 +41,7 @@ export class TavilyProvider implements SearchProvider {
   readonly role = "web" as const;
   constructor(private opts: HttpProviderOptions) {}
 
-  async search(query: string, { limit, signal }: SearchOptions): Promise<RawSearchResult[]> {
+  async search(query: string, { limit, signal, includeDomains, depth }: SearchOptions): Promise<RawSearchResult[]> {
     const json = await withRetry(async () => {
       const res = await fetchWithTimeout("https://api.tavily.com/search", {
         method: "POST",
@@ -36,12 +51,13 @@ export class TavilyProvider implements SearchProvider {
         headers: { "content-type": "application/json", authorization: `Bearer ${this.opts.apiKey}` },
         body: JSON.stringify({
           query,
-          search_depth: "basic",
+          search_depth: depth ?? "basic",
           topic: "general",
           max_results: limit,
           include_answer: false, // never use a pre-digested answer as evidence
           include_raw_content: false,
           include_published_date: true,
+          ...(includeDomains?.length ? { include_domains: includeDomains } : {}),
         }),
       });
       if (!res.ok) throw new HttpError(res.status, `Tavily ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
@@ -52,6 +68,7 @@ export class TavilyProvider implements SearchProvider {
     return results.flatMap((r) => {
       const o = r as Record<string, unknown>;
       if (typeof o.url !== "string" || typeof o.content !== "string") return [];
+      if (!hostMatchesAny(o.url, includeDomains)) return [];
       return [
         {
           title: sanitizeText(String(o.title ?? ""), 200),
@@ -73,9 +90,11 @@ export class BraveProvider implements SearchProvider {
   readonly role = "web" as const;
   constructor(private opts: HttpProviderOptions) {}
 
-  async search(query: string, { limit, signal }: SearchOptions): Promise<RawSearchResult[]> {
+  async search(query: string, { limit, signal, includeDomains }: SearchOptions): Promise<RawSearchResult[]> {
     const url = new URL("https://api.search.brave.com/res/v1/web/search");
-    url.searchParams.set("q", query);
+    // Brave has no domain parameter; use site: operators (best effort) and filter results below.
+    const sites = (includeDomains ?? []).slice(0, 6).map((d) => `site:${d}`).join(" OR ");
+    url.searchParams.set("q", sites ? `${query} (${sites})` : query);
     url.searchParams.set("count", String(limit));
     url.searchParams.set("extra_snippets", "true");
     const json = await withRetry(async () => {
@@ -92,7 +111,7 @@ export class BraveProvider implements SearchProvider {
     const results: unknown[] = Array.isArray(json?.web?.results) ? json.web.results : [];
     return results.flatMap((r) => {
       const o = r as Record<string, unknown>;
-      if (typeof o.url !== "string") return [];
+      if (typeof o.url !== "string" || !hostMatchesAny(o.url, includeDomains)) return [];
       const extra = Array.isArray(o.extra_snippets) ? (o.extra_snippets as unknown[]).map(String).join(" … ") : "";
       return [
         {

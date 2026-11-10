@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { VerificationReport } from "@/lib/veritas/types";
 import { cn } from "@/lib/utils";
-import { VERDICT_STYLE } from "./labels";
+import { RATING_STYLE, ratingOf } from "./labels";
 
 function ago(iso: string): string {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -53,7 +53,7 @@ export function HistoryPanel({
               >
                 <span className="flex items-center gap-1.5">
                   {r.claims.map((c) => (
-                    <span key={c.claimId} className={cn("size-2 rounded-full", VERDICT_STYLE[c.verdict].rule)} title={c.verdict} />
+                    <span key={c.claimId} className={cn("size-2 rounded-full", RATING_STYLE[ratingOf(c)].rule)} title={RATING_STYLE[ratingOf(c)].word} />
                   ))}
                   <span className="ml-1 text-[11px] text-faint">{ago(r.verifiedAt)}</span>
                   {r.mode === "DEMO" && <span className="text-[11px] text-unverified">demo</span>}

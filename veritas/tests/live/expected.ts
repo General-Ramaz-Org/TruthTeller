@@ -1,17 +1,18 @@
 /**
  * Independently prepared expected answers for live evaluation.
- * `expect` is the verdict a careful human fact-checker would give.
- * For non-checkable inputs the expected verdict is UNVERIFIED and `reason`
- * lists acceptable reason codes.
+ * `expect` is the spectrum position (or positions) a careful human fact-checker
+ * would accept. For NOT_CHECKABLE cases `reason` lists acceptable reason codes.
+ * `flag` requires a warning flag (e.g. the wrong source credited).
  *
  * Date-relative cases are computed at runtime from the real clock.
  */
-import type { ReasonCode, Verdict } from "../../src/lib/veritas/types";
+import type { Rating, ReasonCode, ResultFlag } from "../../src/lib/veritas/types";
 
 export interface LiveCase {
   input: string;
-  expect: Verdict;
+  expect: Rating | Rating[];
   reason?: ReasonCode[];
+  flag?: ResultFlag["kind"];
   note?: string;
 }
 
@@ -45,12 +46,20 @@ export function liveCases(now: Date, timezone: string): LiveCase[] {
     { input: "The Declaration of Independence was signed in 1776.", expect: "TRUE" },
     { input: "Neil Armstrong was the first person to walk on the Moon.", expect: "TRUE" },
     { input: "Tokyo is the capital of China.", expect: "FALSE" },
+    // High-stakes statistics and source attribution (stable figures: 2020 Census total ≈ 331.4 million)
+    { input: "According to the Census Bureau, the 2020 census counted about 331 million people in the United States.", expect: "TRUE", note: "attribution confirmed" },
+    { input: "According to NASA, the 2020 census counted about 331 million people in the United States.", expect: "TRUE", flag: "WRONG_SOURCE", note: "wrong source credited" },
+    { input: "According to the Census Bureau, the 2020 census counted about 500 million people in the United States.", expect: "FALSE", note: "wrong number" },
+    // Extraordinary claims: would be everywhere if true, so missing evidence counts against them
+    { input: "Facebook is committing a genocide.", expect: ["FALSE", "LIKELY_FALSE"], note: "extraordinary; nuance: UN found Facebook spread hate speech in Myanmar" },
+    { input: "Amazon declared bankruptcy in 2024.", expect: ["FALSE", "LIKELY_FALSE"], note: "extraordinary" },
     // Non-checkable inputs
-    { input: "Pizza is the best food in the world.", expect: "UNVERIFIED", reason: ["OPINION"] },
-    { input: "Will it rain in New York next Tuesday?", expect: "UNVERIFIED", reason: ["QUESTION", "PREDICTION"] },
-    { input: "The Yankees will win the World Series in 2030.", expect: "UNVERIFIED", reason: ["PREDICTION"] },
-    { input: "He was the first one to do it.", expect: "UNVERIFIED", reason: ["AMBIGUOUS", "NOT_A_CLAIM"] },
+    { input: "Pizza is the best food in the world.", expect: "NOT_CHECKABLE", reason: ["OPINION"] },
+    { input: "Will it rain in New York next Tuesday?", expect: "NOT_CHECKABLE", reason: ["QUESTION", "PREDICTION"] },
+    { input: "The Yankees will win the World Series in 2030.", expect: "NOT_CHECKABLE", reason: ["PREDICTION"] },
+    { input: "My debate partner's older brother earns $90,000 a year.", expect: "NOT_CHECKABLE", reason: ["NOT_PUBLIC"], note: "not public" },
+    { input: "He was the first one to do it.", expect: "NOT_CHECKABLE", reason: ["AMBIGUOUS", "NOT_A_CLAIM"] },
     // Insufficient evidence (invented)
-    { input: "The Kelvarro Institute of Lunar Botany was founded in 1987 in Ohio.", expect: "UNVERIFIED", reason: ["NO_RESULTS", "INSUFFICIENT_EVIDENCE"] },
+    { input: "The Kelvarro Institute of Lunar Botany was founded in 1987 in Ohio.", expect: ["UNCERTAIN", "LIKELY_FALSE"] },
   ];
 }

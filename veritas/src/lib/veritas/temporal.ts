@@ -77,6 +77,7 @@ export function checkClockClaim(
     query: null,
     tier: "PRIMARY",
     tierReason: "Runtime system clock (authoritative for the current date, assuming the server clock is synchronized)",
+    matchesAttribution: false,
     independenceGroup: "clock",
   };
 

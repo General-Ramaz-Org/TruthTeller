@@ -7,6 +7,7 @@
 import { verifyText } from "../../src/lib/veritas/engine";
 import { createEngineDeps, serviceStatus } from "../../src/lib/veritas/factory";
 import { liveCases } from "./expected";
+import type { Rating } from "../../src/lib/veritas/types";
 
 try {
   process.loadEnvFile(".env.local");
@@ -29,45 +30,52 @@ async function main() {
   deps.searchCache = undefined;
 
   const cases = liveCases(new Date(), TIMEZONE);
-  let correct = 0;
-  let incorrect = 0;
-  let abstained = 0;
-  const rows: string[] = [];
+  const tally = { correct: 0, leaned: 0, uncertain: 0, incorrect: 0 };
+  const SIDE: Partial<Record<Rating, number>> = { TRUE: 1, LIKELY_TRUE: 1, UNCERTAIN: 0, LIKELY_FALSE: -1, FALSE: -1 };
 
   for (const c of cases) {
     const t0 = Date.now();
+    const expected = Array.isArray(c.expect) ? c.expect : [c.expect];
     try {
       const report = await verifyText(c.input, deps, { timezone: TIMEZONE });
       const r = report.claims[0];
-      let outcome: "correct" | "incorrect" | "abstained";
-      if (c.expect === "UNVERIFIED") {
-        // Any UNVERIFIED is the right call here; an unexpected reason code is reported but not penalised.
-        outcome = r.verdict === "UNVERIFIED" ? "correct" : "incorrect";
-        if (outcome === "correct" && c.reason && !c.reason.includes(r.reasonCode)) console.log(`    (note: reason ${r.reasonCode}, expected one of ${c.reason.join("/")})`);
-      } else if (r.verdict === c.expect) outcome = "correct";
-      else if (r.verdict === "UNVERIFIED") outcome = "abstained";
-      else outcome = "incorrect";
-      if (outcome === "correct") correct++;
-      else if (outcome === "incorrect") incorrect++;
-      else abstained++;
-      const mark = outcome === "correct" ? "✔" : outcome === "abstained" ? "–" : "✖";
-      rows.push(
-        `${mark} [${r.verdict}${r.verdict === "UNVERIFIED" ? "/" + r.reasonCode : ""} · ${r.evidenceStrength}] expected ${c.expect}  ${((Date.now() - t0) / 1000).toFixed(1)}s  "${c.input}"` +
-          (outcome !== "correct" ? `\n    ↳ ${r.explanation}${r.gateNote ? `\n    ↳ gate: ${r.gateNote}` : ""}` : ""),
+      const reasonOk = !c.reason || c.reason.includes(r.reasonCode);
+      const flagOk = !c.flag || r.flags.some((f) => f.kind === c.flag);
+      let outcome: keyof typeof tally;
+      if (expected.includes(r.rating) && reasonOk && flagOk) outcome = "correct";
+      else if (!reasonOk || !flagOk) outcome = "incorrect";
+      else {
+        // Same side of the spectrum but less certain than expected (e.g. Likely true for a True fact).
+        const want = SIDE[expected[0]];
+        const got = SIDE[r.rating];
+        if (want !== undefined && got !== undefined && want !== 0 && got === want) outcome = "leaned";
+        else if (r.rating === "UNCERTAIN") outcome = "uncertain";
+        else outcome = "incorrect";
+      }
+      tally[outcome]++;
+      const mark = { correct: "✔", leaned: "≈", uncertain: "–", incorrect: "✖" }[outcome];
+      const shown = `${r.rating}${r.rating === "NOT_CHECKABLE" || r.rating === "COULD_NOT_CHECK" ? "/" + r.reasonCode : ""}${r.flags.length ? "+" + r.flags.map((f) => f.kind).join("+") : ""}`;
+      const notes = [
+        !reasonOk ? `wrong reason: ${r.reasonCode}, expected ${c.reason!.join(" or ")}` : "",
+        !flagOk ? `missing flag: ${c.flag}` : "",
+        outcome !== "correct" ? `basis (${r.ratingBasis}): ${r.ratingNote}` : "",
+        outcome === "incorrect" && r.gateNote ? `gate: ${r.gateNote}` : "",
+      ].filter(Boolean);
+      console.log(
+        `${mark} [${shown} · ${r.ratingBasis} · ${(r.checkPath ?? []).join(">") || "no search"}] expected ${expected.join(" or ")}${c.flag ? "+" + c.flag : ""}  ${((Date.now() - t0) / 1000).toFixed(1)}s  "${c.input}"` +
+          notes.map((n) => `\n    ↳ ${n}`).join(""),
       );
-      console.log(rows.at(-1));
     } catch (err) {
-      incorrect++;
-      rows.push(`✖ ERROR "${c.input}": ${(err as Error).message}`);
-      console.log(rows.at(-1));
+      tally.incorrect++;
+      console.log(`✖ ERROR "${c.input}": ${(err as Error).message}`);
     }
   }
 
   const n = cases.length;
-  console.log(`\n${n} cases · ${correct} correct · ${incorrect} incorrect · ${abstained} abstained (UNVERIFIED when a verdict was expected)`);
-  console.log(`Decided accuracy: ${correct}/${n - abstained} · Coverage: ${n - abstained}/${n}`);
+  console.log(`\n${n} cases · ${tally.correct} correct · ${tally.leaned} leaned the right way (Likely instead of proven) · ${tally.uncertain} uncertain · ${tally.incorrect} incorrect`);
+  console.log("✔ exact  ≈ right side, less certain  – uncertain  ✖ wrong side, wrong reason or missing flag");
   console.log("Note: this is a small smoke-test set; it does not establish real-world accuracy.");
-  process.exit(incorrect > 0 ? 1 : 0);
+  process.exit(tally.incorrect > 0 ? 1 : 0);
 }
 
 main();

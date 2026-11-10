@@ -1,3 +1,4 @@
+import { policyFor } from "./sourcePolicy";
 import { localParts, resolveTimezone } from "./temporal";
 import type { ClaimResult, SourceCitation, VerificationReport } from "./types";
 import { randomId } from "./util";
@@ -41,6 +42,8 @@ function demoSource(stance: "SUPPORTS" | "CONTRADICTS", now: string): SourceCita
     provider: "clock",
     independenceGroup: "demo",
     cited: true,
+    countsTowardVerdict: true,
+    matchesAttribution: false,
   };
 }
 
@@ -54,6 +57,18 @@ export function demoReport(input: string, timezone?: string): VerificationReport
     originalClaim: input,
     normalizedClaim: sample?.normalized ?? input,
     category: "FACTUAL",
+    domain: "OTHER",
+    stakes: "MEDIUM",
+    stakesReason: "Demo mode",
+    difficulty: "STANDARD",
+    checkPath: [],
+    sourcePolicy: policyFor("MEDIUM"),
+    attribution: null,
+    rating: sample?.verdict ?? "UNCERTAIN",
+    ratingBasis: "NONE",
+    ratingNote: "Demo mode: sample data, no search was performed.",
+    flags: [],
+    modelLeaning: null,
     verdict: sample?.verdict ?? "UNVERIFIED",
     reasonCode: sample ? (sample.verdict === "TRUE" ? "SUPPORTED" : "CONTRADICTED") : "INSUFFICIENT_EVIDENCE",
     evidenceStrength: sample ? "MODERATE" : "NONE",

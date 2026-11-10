@@ -25,6 +25,14 @@ export const s = {
     };
   },
 
+  boolean(): Validator<boolean> {
+    return (x, path) => {
+      if (typeof x === "boolean") return x;
+      if (x === "true" || x === "false") return x === "true";
+      throw new SchemaError(path, "expected boolean");
+    };
+  },
+
   enumOf<T extends string>(values: readonly T[]): Validator<T> {
     return (x, path) => {
       if (typeof x !== "string") throw new SchemaError(path, "expected string enum");

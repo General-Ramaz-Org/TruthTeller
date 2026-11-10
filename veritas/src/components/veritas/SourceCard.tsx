@@ -26,18 +26,29 @@ export function SourceCard({ source, anchorPrefix, compact = false }: { source: 
   const href = safeHref(source.url);
   const stance = STANCE_LABEL[source.stance];
   const published = formatDate(source.publishedAt);
-  const accent = source.stance === "SUPPORTS" ? "border-l-true/70" : source.stance === "CONTRADICTS" ? "border-l-false/70" : "border-l-rule";
+  // Older history entries predate these fields.
+  const counts = source.countsTowardVerdict ?? true;
+  const contextOnly = !counts && (source.stance === "SUPPORTS" || source.stance === "CONTRADICTS");
+  const accent = contextOnly
+    ? "border-l-rule"
+    : source.stance === "SUPPORTS"
+      ? "border-l-true/70"
+      : source.stance === "CONTRADICTS"
+        ? "border-l-false/70"
+        : "border-l-rule";
 
   return (
-    <article id={`${anchorPrefix}-${source.id}`} className={cn("scroll-mt-24 rounded-xl border border-rule-soft border-l-2 bg-ink-2/70 p-4 target:border-ice/50", accent)}>
+    <article id={`${anchorPrefix}-${source.id}`} className={cn("scroll-mt-24 rounded-xl border border-rule-soft border-l-2 bg-ink-2/70 p-4 target:border-ice/50", accent, contextOnly && "opacity-75")}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-[11px] text-faint">{source.id}</span>
         <span className="text-sm font-medium text-fg">{source.publisher}</span>
-        <Badge tone={source.tier === "PRIMARY" || source.tier === "FACT_CHECK" ? "ice" : "neutral"} title={source.tierReason}>
+        <Badge tone={source.tier === "PRIMARY" ? "ice" : "neutral"} title={source.tierReason}>
           {TIER_LABEL[source.tier]}
         </Badge>
-        <Badge tone={stance.tone} className="ml-auto">
+        {source.matchesAttribution && <Badge tone="neutral">Credited by speaker</Badge>}
+        <Badge tone={contextOnly ? "neutral" : stance.tone} className="ml-auto">
           {stance.word}
+          {contextOnly ? ", context only" : ""}
         </Badge>
       </div>
 
