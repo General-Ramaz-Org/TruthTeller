@@ -3,6 +3,7 @@ node_modules
 out
 .env*.local
 .env
+env copy.local
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
