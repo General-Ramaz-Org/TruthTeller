@@ -35,6 +35,17 @@ npm run eval:live   # live evaluation against real APIs (uses credits)
 npm run typecheck
 ```
 
+## Run with Docker
+
+Build and run the production image from this directory:
+
+```bash
+docker build -t veritas .
+docker run --rm -p 3000:3000 --env-file .env.local veritas
+```
+
+The app is available at `http://localhost:3000`. Add the required API keys to `.env.local` before starting the container.
+
 ---
 
 ## How a claim is verified

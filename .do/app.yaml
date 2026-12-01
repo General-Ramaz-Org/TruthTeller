@@ -1,0 +1,11 @@
+name: TruthTeller
+services:
+  - name: web
+    image:
+      registry_type: GHCR
+      registry: ralphnakash-cmd
+      repository: truthteller
+      tag: latest
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-1gb-fixed
+    http_port: 3000
