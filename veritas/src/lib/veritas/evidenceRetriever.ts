@@ -2,7 +2,7 @@ import type { SearchProvider } from "./providers/webSearchProvider";
 import { assessSource, assignIndependenceGroups, TIER_WEIGHT } from "./sourceEvaluator";
 import { domainMatches } from "./sourcePolicy";
 import type { TTLCache } from "./cache";
-import type { EvidenceRecord, ProviderName, RawSearchResult } from "./types";
+import type { ClaimDomain, EvidenceRecord, ProviderName, RawSearchResult } from "./types";
 import { canonicalUrl, errorMessage, hostOf, sanitizeText } from "./util";
 
 /** One planned web search. `includeDomains` restricts it to official sites. */
@@ -28,6 +28,8 @@ export interface RetrievalOptions {
   entities: string[];
   /** Whether to consult the reference provider (Wikipedia). Skipped for high-stakes claims. */
   useReference: boolean;
+  /** The claim's category, used to recognise sites that are authoritative for it. */
+  category?: ClaimDomain;
   /** Domains belonging to the source the speaker credited. */
   attributionDomains?: string[];
   resultsPerQuery: number;
@@ -85,7 +87,7 @@ export async function retrieveEvidence(providers: SearchProvider[], opts: Retrie
     if (!canon || !host) continue; // reject non-http(s) / malformed URLs
     const excerpt = sanitizeText(r.content, opts.maxExcerptChars);
     if (excerpt.length < 20) continue;
-    const { tier, tierReason, publisher } = assessSource(host, opts.entities, r.publisherHint);
+    const { tier, tierReason, publisher } = assessSource(host, opts.entities, r.publisherHint, opts.category);
     const prev = byUrl.get(canon);
     if (prev && prev.excerpt.length >= excerpt.length) continue;
     byUrl.set(canon, {

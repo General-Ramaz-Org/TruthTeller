@@ -62,7 +62,7 @@ async function main() {
         outcome === "incorrect" && r.gateNote ? `gate: ${r.gateNote}` : "",
       ].filter(Boolean);
       console.log(
-        `${mark} [${shown} · ${r.ratingBasis} · ${(r.checkPath ?? []).join(">") || "no search"}] expected ${expected.join(" or ")}${c.flag ? "+" + c.flag : ""}  ${((Date.now() - t0) / 1000).toFixed(1)}s  "${c.input}"` +
+        `${mark} [${shown} · ${r.ratingBasis} · ${r.domain} · ${(r.checkPath ?? []).join(">") || "no search"}] expected ${expected.join(" or ")}${c.flag ? "+" + c.flag : ""}  ${((Date.now() - t0) / 1000).toFixed(1)}s  "${c.input}"` +
           notes.map((n) => `\n    ↳ ${n}`).join(""),
       );
     } catch (err) {

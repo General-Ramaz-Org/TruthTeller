@@ -50,6 +50,10 @@ export function liveCases(now: Date, timezone: string): LiveCase[] {
     { input: "According to the Census Bureau, the 2020 census counted about 331 million people in the United States.", expect: "TRUE", note: "attribution confirmed" },
     { input: "According to NASA, the 2020 census counted about 331 million people in the United States.", expect: "TRUE", flag: "WRONG_SOURCE", note: "wrong source credited" },
     { input: "According to the Census Bureau, the 2020 census counted about 500 million people in the United States.", expect: "FALSE", note: "wrong number" },
+    // One per category
+    { input: "The Golden State Warriors won the 2022 NBA championship.", expect: "TRUE", note: "sports" },
+    { input: "The Affordable Care Act was signed into law in 2010.", expect: "TRUE", note: "law and policy" },
+    { input: "The 2020 U.S. presidential election was held on November 3, 2020.", expect: "TRUE", note: "elections" },
     // Extraordinary claims: would be everywhere if true, so missing evidence counts against them
     { input: "Facebook is committing a genocide.", expect: ["FALSE", "LIKELY_FALSE"], note: "extraordinary; nuance: UN found Facebook spread hate speech in Myanmar" },
     { input: "Amazon declared bankruptcy in 2024.", expect: ["FALSE", "LIKELY_FALSE"], note: "extraordinary" },
@@ -59,6 +63,16 @@ export function liveCases(now: Date, timezone: string): LiveCase[] {
     { input: "The Yankees will win the World Series in 2030.", expect: "NOT_CHECKABLE", reason: ["PREDICTION"] },
     { input: "My debate partner's older brother earns $90,000 a year.", expect: "NOT_CHECKABLE", reason: ["NOT_PUBLIC"], note: "not public" },
     { input: "He was the first one to do it.", expect: "NOT_CHECKABLE", reason: ["AMBIGUOUS", "NOT_A_CLAIM"] },
+    // Fact vs opinion: any value judgment, "should", disputed label or motive is an opinion
+    { input: "Slavery should have never been abolished due to how it positively affected the U.S. economy.", expect: "NOT_CHECKABLE", reason: ["OPINION"], note: "opinion with a factual-sounding reason" },
+    { input: "Israel started the war on October 7, 2023.", expect: ["FALSE", "LIKELY_FALSE"], note: "fact on a contested topic" },
+    { input: "Hamas attacked Israel on October 7, 2023.", expect: ["TRUE", "LIKELY_TRUE"], note: "fact on a contested topic" },
+    { input: "Israel's military conduct in Gaza after October 7 was justified.", expect: "NOT_CHECKABLE", reason: ["OPINION"], note: "judging conduct" },
+    { input: "Hamas's actions after October 7 were justified.", expect: "NOT_CHECKABLE", reason: ["OPINION"], note: "judging conduct" },
+    { input: "LeBron James is the greatest basketball player of all time.", expect: "NOT_CHECKABLE", reason: ["OPINION"], note: "evaluative superlative" },
+    { input: "LeBron James is the NBA's all-time leading scorer.", expect: ["TRUE", "LIKELY_TRUE"], note: "measurable superlative" },
+    { input: "The CDC recommends that everyone 6 months and older get a flu vaccine every year.", expect: ["TRUE", "LIKELY_TRUE"], note: "reported recommendation is a fact" },
+    { input: "Congress passed the Inflation Reduction Act just to help corporations.", expect: "NOT_CHECKABLE", reason: ["OPINION"], note: "motive" },
     // Insufficient evidence (invented)
     { input: "The Kelvarro Institute of Lunar Botany was founded in 1987 in Ohio.", expect: ["UNCERTAIN", "LIKELY_FALSE"] },
   ];

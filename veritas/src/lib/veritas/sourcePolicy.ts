@@ -1,72 +1,10 @@
 import type { ClaimDomain, ParsedClaim, SourcePolicy, SourceTier, Stakes } from "./types";
 
-/**
- * Official sources Veritas knows by name. Used to:
- *  - resolve "according to the FBI" to fbi.gov and its data portals,
- *  - aim searches at the right agencies for a kind of fact,
- *  - label publishers in the UI.
- *
- * Deliberately limited to non-partisan statistical, scientific, legal and
- * international bodies. Political offices (White House, members of Congress,
- * governors) are tiered separately as GOV_POLITICAL and never settle
- * high-stakes claims. Think tanks, advocacy groups and news outlets are not here.
- */
-export interface Agency {
-  name: string;
-  aliases: string[];
-  domains: string[];
-  topics: ClaimDomain[];
-}
+import { AGENCIES, type Agency } from "./agencies";
+import { CATEGORIES, categorySearchDomains } from "./claimCategories";
 
-export const AGENCIES: Agency[] = [
-  // Statistics & economy
-  { name: "U.S. Census Bureau", aliases: ["census", "census bureau", "the census"], domains: ["census.gov"], topics: ["STATISTICS"] },
-  { name: "Bureau of Labor Statistics", aliases: ["bls", "labor department", "department of labor", "dol"], domains: ["bls.gov", "dol.gov"], topics: ["STATISTICS"] },
-  { name: "Bureau of Economic Analysis", aliases: ["bea"], domains: ["bea.gov"], topics: ["STATISTICS"] },
-  { name: "Congressional Budget Office", aliases: ["cbo"], domains: ["cbo.gov"], topics: ["STATISTICS", "LAW_POLICY"] },
-  { name: "Government Accountability Office", aliases: ["gao"], domains: ["gao.gov"], topics: ["STATISTICS", "LAW_POLICY"] },
-  { name: "Federal Reserve", aliases: ["the fed", "fed", "federal reserve board"], domains: ["federalreserve.gov"], topics: ["STATISTICS"] },
-  { name: "U.S. Treasury", aliases: ["treasury", "treasury department", "irs"], domains: ["treasury.gov", "fiscaldata.treasury.gov", "irs.gov"], topics: ["STATISTICS"] },
-  { name: "Energy Information Administration", aliases: ["eia"], domains: ["eia.gov"], topics: ["STATISTICS", "SCIENCE_HEALTH"] },
-  { name: "Social Security Administration", aliases: ["ssa", "social security"], domains: ["ssa.gov"], topics: ["STATISTICS"] },
-  { name: "National Center for Education Statistics", aliases: ["nces", "department of education", "education department"], domains: ["nces.ed.gov", "ed.gov"], topics: ["STATISTICS"] },
-  { name: "USDA Economic Research Service", aliases: ["usda", "ers", "agriculture department"], domains: ["ers.usda.gov", "usda.gov"], topics: ["STATISTICS"] },
-  // Justice, immigration & security
-  { name: "Federal Bureau of Investigation", aliases: ["fbi", "the fbi", "ucr"], domains: ["fbi.gov", "cde.ucr.cjis.gov", "ucr.fbi.gov"], topics: ["STATISTICS"] },
-  { name: "Bureau of Justice Statistics", aliases: ["bjs", "justice department", "doj", "department of justice"], domains: ["bjs.ojp.gov", "justice.gov"], topics: ["STATISTICS", "LAW_POLICY"] },
-  { name: "U.S. Customs and Border Protection", aliases: ["cbp", "border patrol", "customs and border protection"], domains: ["cbp.gov"], topics: ["STATISTICS"] },
-  { name: "Department of Homeland Security", aliases: ["dhs", "homeland security", "ohss", "ice"], domains: ["dhs.gov", "ohss.dhs.gov", "ice.gov"], topics: ["STATISTICS", "LAW_POLICY"] },
-  { name: "U.S. Citizenship and Immigration Services", aliases: ["uscis"], domains: ["uscis.gov"], topics: ["STATISTICS", "LAW_POLICY"] },
-  // Health & science
-  { name: "Centers for Disease Control and Prevention", aliases: ["cdc"], domains: ["cdc.gov"], topics: ["SCIENCE_HEALTH", "STATISTICS"] },
-  { name: "National Institutes of Health", aliases: ["nih", "nhlbi", "nci"], domains: ["nih.gov"], topics: ["SCIENCE_HEALTH"] },
-  { name: "Food and Drug Administration", aliases: ["fda"], domains: ["fda.gov"], topics: ["SCIENCE_HEALTH"] },
-  { name: "Centers for Medicare & Medicaid Services", aliases: ["cms", "medicare", "medicaid"], domains: ["cms.gov"], topics: ["SCIENCE_HEALTH", "STATISTICS"] },
-  { name: "NASA", aliases: ["nasa"], domains: ["nasa.gov"], topics: ["SCIENCE_HEALTH"] },
-  { name: "NOAA", aliases: ["noaa", "national weather service", "nws"], domains: ["noaa.gov", "weather.gov"], topics: ["SCIENCE_HEALTH"] },
-  { name: "Environmental Protection Agency", aliases: ["epa"], domains: ["epa.gov"], topics: ["SCIENCE_HEALTH", "LAW_POLICY"] },
-  { name: "U.S. Geological Survey", aliases: ["usgs"], domains: ["usgs.gov"], topics: ["SCIENCE_HEALTH"] },
-  { name: "National Science Foundation", aliases: ["nsf", "ncses"], domains: ["nsf.gov", "ncses.nsf.gov"], topics: ["SCIENCE_HEALTH", "STATISTICS"] },
-  { name: "NIST", aliases: ["nist"], domains: ["nist.gov"], topics: ["SCIENCE_HEALTH"] },
-  // Law, legislation & elections
-  { name: "Congress.gov (Library of Congress)", aliases: ["congress", "library of congress", "congressional record"], domains: ["congress.gov", "loc.gov"], topics: ["LAW_POLICY", "HISTORY_GEOGRAPHY"] },
-  { name: "Federal Register", aliases: ["federal register"], domains: ["federalregister.gov"], topics: ["LAW_POLICY"] },
-  { name: "U.S. Code", aliases: ["us code", "united states code"], domains: ["uscode.house.gov", "govinfo.gov"], topics: ["LAW_POLICY"] },
-  { name: "Supreme Court of the United States", aliases: ["supreme court", "scotus"], domains: ["supremecourt.gov"], topics: ["LAW_POLICY"] },
-  { name: "U.S. Courts", aliases: ["federal courts", "uscourts"], domains: ["uscourts.gov"], topics: ["LAW_POLICY"] },
-  { name: "Federal Election Commission", aliases: ["fec"], domains: ["fec.gov"], topics: ["ELECTIONS"] },
-  { name: "U.S. Election Assistance Commission", aliases: ["eac"], domains: ["eac.gov"], topics: ["ELECTIONS"] },
-  { name: "U.S. National Archives", aliases: ["national archives", "nara", "archives"], domains: ["archives.gov"], topics: ["HISTORY_GEOGRAPHY", "LAW_POLICY"] },
-  { name: "Office of the Historian, U.S. State Department", aliases: ["state department", "office of the historian"], domains: ["history.state.gov", "state.gov"], topics: ["HISTORY_GEOGRAPHY"] },
-  { name: "Smithsonian Institution", aliases: ["smithsonian"], domains: ["si.edu"], topics: ["HISTORY_GEOGRAPHY", "SCIENCE_HEALTH"] },
-  // International
-  { name: "World Health Organization", aliases: ["who", "world health organization"], domains: ["who.int"], topics: ["SCIENCE_HEALTH", "STATISTICS"] },
-  { name: "United Nations", aliases: ["un", "united nations", "unhcr", "unicef"], domains: ["un.org", "unhcr.org", "unicef.org"], topics: ["STATISTICS"] },
-  { name: "World Bank", aliases: ["world bank"], domains: ["worldbank.org"], topics: ["STATISTICS"] },
-  { name: "International Monetary Fund", aliases: ["imf"], domains: ["imf.org"], topics: ["STATISTICS"] },
-  { name: "OECD", aliases: ["oecd"], domains: ["oecd.org"], topics: ["STATISTICS"] },
-  { name: "Eurostat", aliases: ["eurostat", "european union", "eu"], domains: ["ec.europa.eu", "europa.eu"], topics: ["STATISTICS"] },
-];
+export { AGENCIES, type Agency };
+
 
 const norm = (s: string) =>
   s
@@ -153,8 +91,17 @@ export const POLICIES: Record<Stakes, SourcePolicy> = {
   },
 };
 
-export function policyFor(stakes: Stakes): SourcePolicy {
-  return POLICIES[stakes];
+/**
+ * The evidence rules for a claim: its stakes set how strict to be, and its
+ * category can allow extra source types below high stakes (e.g. major news for
+ * sports) and supplies the plain-language rule shown to the user.
+ */
+export function policyFor(stakes: Stakes, category: ClaimDomain = "MISC"): SourcePolicy {
+  const base = POLICIES[stakes];
+  const profile = CATEGORIES[category];
+  if (!profile || category === "MISC") return base;
+  const extra = stakes !== "HIGH" ? profile.extraDecisiveBelowHigh.filter((t) => !base.decisiveTiers.includes(t)) : [];
+  return { ...base, decisiveTiers: [...base.decisiveTiers, ...extra], description: profile.rule(stakes) || base.description };
 }
 
 export function isDecisive(policy: SourcePolicy, tier: SourceTier): boolean {
@@ -175,8 +122,8 @@ export function officialSearchDomains(claim: Pick<ParsedClaim, "attributedSource
     if (a) authority.push(...a.domains);
     else if (isOfficialDomain(s)) authority.push(cleanDomain(s));
   }
-  // Fall back to agencies registered for this kind of fact, so a statistic always reaches statistical agencies.
-  if (authority.length === 0) for (const a of AGENCIES) if (a.topics.includes(claim.domain)) authority.push(a.domains[0]);
+  // Then the category's own authoritative sites, so e.g. a statistic always reaches statistical agencies.
+  authority.push(...categorySearchDomains(claim.domain));
   return { attributionDomains: attributionDomains.slice(0, 6), authorityDomains: uniq([...authority, ...attributionDomains]).slice(0, 12) };
 }
 

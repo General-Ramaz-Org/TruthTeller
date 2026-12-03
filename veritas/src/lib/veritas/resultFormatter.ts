@@ -6,6 +6,7 @@ import type {
   ClaimResult,
   EvidenceRecord,
   EvidenceStrength,
+  OpinionKind,
   ParsedClaim,
   ProviderName,
   ReasonCode,
@@ -68,7 +69,7 @@ function base(c: Common) {
     stakesReason: c.claim.stakesReason,
     difficulty: c.claim.difficulty,
     checkPath: c.checkPath ?? [],
-    sourcePolicy: policyFor(c.claim.stakes),
+    sourcePolicy: policyFor(c.claim.stakes, c.claim.domain),
     // Placeholder; the engine places every result on the spectrum before returning it (see rating.ts).
     rating: "UNCERTAIN" as const,
     ratingBasis: "NONE" as const,
@@ -77,6 +78,7 @@ function base(c: Common) {
     modelLeaning: null as ClaimResult["modelLeaning"],
     attribution: c.attribution ?? null,
     ambiguityNote: c.claim.ambiguityNote,
+    opinion: c.claim.category === "OPINION" ? (c.claim.opinion ?? null) : null,
     searchQueries: c.searchQueries ?? [],
     providersUsed: c.providersUsed ?? [],
     providerErrors: c.providerErrors ?? [],
@@ -168,13 +170,34 @@ const RATING_TEXT: Record<ClaimResult["rating"], string> = {
   COULD_NOT_CHECK: "Couldn't check",
 };
 
+const OPINION_TEXT: Record<OpinionKind, string> = {
+  PRESCRIPTION: "what should happen",
+  VALUE_JUDGMENT: "value judgment",
+  CONTESTED_LABEL: "disputed label",
+  SPECULATION: "motive or what-if",
+  TASTE: "personal taste",
+};
+
 /** Plain-text rendering used for "Copy result". */
 export function reportToText(report: VerificationReport): string {
   const lines: string[] = [`Veritas verification — ${new Date(report.verifiedAt).toLocaleString("en-US", { timeZone: report.timezone })} (${report.timezone})`];
   if (report.mode === "DEMO") lines.push("⚠ DEMO MODE — sample data, not a live verification.");
   lines.push(`Input: "${report.input}"`, "");
   for (const c of report.claims) {
-    lines.push(`Claim: ${c.normalizedClaim}`);
+    if (c.opinion) {
+      // Opinions: say so first, then what the factual part turned out to be.
+      lines.push(`Claim: ${c.normalizedClaim}`);
+      lines.push(`Result: Opinion (${OPINION_TEXT[c.opinion.kind]})`);
+      if (c.opinion.markers.length) lines.push(`Opinion words: ${c.opinion.markers.join(", ")}`);
+      if (c.opinion.factualPremise) {
+        const pc = c.opinion.premiseCheck;
+        const verdict = !pc ? "not checked" : pc.reasonCode === "OPINION" ? "itself an opinion" : pc.rating === "NOT_CHECKABLE" || pc.rating === "COULD_NOT_CHECK" ? "couldn't be checked (see Why)" : RATING_TEXT[pc.rating];
+        lines.push(`Factual part: "${c.opinion.factualPremise.replace(/[.\s]+$/, "")}" — ${verdict}`);
+      }
+      lines.push(`Why: ${c.explanation}`, "");
+      continue;
+    }
+    lines.push(`Claim: ${c.normalizedClaim}${c.premiseOf ? " (the factual part of the opinion above)" : ""}`);
     lines.push(`Result: ${RATING_TEXT[c.rating]}${c.flags.length ? ` (${c.flags.map((f) => f.label).join(", ")})` : ""}, ${c.stakes.toLowerCase()} stakes`);
     lines.push(`Basis: ${c.ratingNote}`);
     lines.push(`Why: ${c.explanation}`);

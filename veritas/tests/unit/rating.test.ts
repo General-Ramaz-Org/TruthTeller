@@ -11,7 +11,7 @@ const one = async (...args: Parameters<typeof verifyText>) => (await verifyText(
 
 const BORDER: ClaimSpec = {
   normalized_claim: "There were 2.4 million southwest border encounters in fiscal year 2023.",
-  domain: "STATISTICS",
+  domain: "GOVERNMENT_STATISTICS",
   stakes: "HIGH",
   search_queries: ["southwest border encounters fiscal year 2023"],
   authority_sources: ["U.S. Customs and Border Protection"],

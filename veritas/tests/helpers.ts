@@ -45,6 +45,9 @@ export interface ClaimSpec {
   original_text?: string;
   normalized_claim: string;
   category?: string;
+  opinion_kind?: string | null;
+  opinion_markers?: string[];
+  factual_premise?: string | null;
   time_sensitivity?: string;
   clock_assertion?: { unit: string; value: string } | null;
   search_queries?: string[];
@@ -59,6 +62,7 @@ export interface ClaimSpec {
   attributed_source?: string | null;
   attributed_domains?: string[];
   authority_sources?: string[];
+  specific_reading?: string | null;
 }
 
 export function claimsOutput(...specs: ClaimSpec[]) {
@@ -68,7 +72,7 @@ export function claimsOutput(...specs: ClaimSpec[]) {
       normalized_claim: s.normalized_claim,
       category: s.category ?? "FACTUAL",
       category_reason: "test",
-      domain: s.domain ?? "OTHER",
+      domain: s.domain ?? "MISC",
       // Default LOW so older tests keep the original (all-tiers) evidence rules.
       stakes: s.stakes ?? "LOW",
       stakes_reason: "test",
@@ -86,6 +90,10 @@ export function claimsOutput(...specs: ClaimSpec[]) {
       clock_assertion: s.clock_assertion ?? null,
       search_queries: s.search_queries ?? [s.normalized_claim],
       key_entities: s.key_entities ?? [],
+      ...(s.opinion_kind !== undefined ? { opinion_kind: s.opinion_kind } : {}),
+      ...(s.opinion_markers ? { opinion_markers: s.opinion_markers } : {}),
+      ...(s.factual_premise !== undefined ? { factual_premise: s.factual_premise } : {}),
+      ...(s.specific_reading !== undefined ? { specific_reading: s.specific_reading } : {}),
     })),
   };
 }

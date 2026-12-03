@@ -1,14 +1,15 @@
 "use client";
 
-import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, CircleSlash, CircleX, Clock, Database, Gauge, Landmark, Quote, ShieldAlert, Timer, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowRight, ChevronDown, Loader2, CircleAlert, CircleCheck, CircleHelp, CircleSlash, CircleX, Clock, Database, Gauge, Landmark, Quote, Scale, ShieldAlert, Timer, TriangleAlert } from "lucide-react";
 import { motion } from "motion/react";
 import { Fragment, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import type { ClaimResult } from "@/lib/veritas/types";
+import type { ClaimResult, OpinionInfo } from "@/lib/veritas/types";
 import { cn } from "@/lib/utils";
 import { EvidenceBalance } from "./EvidenceBalance";
-import { ATTRIBUTION_LABEL, BASIS_LABEL, CHECK_LABEL, formatMs, RATING_STYLE, ratingOf, REASON_LABEL, STAKES_LABEL } from "./labels";
+import { ATTRIBUTION_LABEL, BASIS_LABEL, CHECK_LABEL, formatMs, OPINION_KIND_LABEL, RATING_STYLE, ratingOf, REASON_LABEL, STAKES_LABEL } from "./labels";
 import { TruthSpectrum } from "./TruthSpectrum";
+import { CATEGORIES } from "@/lib/veritas/claimCategories";
 import { SourceCard } from "./SourceCard";
 
 const ICON = {
@@ -64,12 +65,120 @@ function AttributionPanel({ attribution }: { attribution: NonNullable<ClaimResul
   );
 }
 
-export function ResultCard({ result, reportId, index, total }: { result: ClaimResult; reportId: string; index: number; total: number }) {
+/** Why a statement was read as opinion, and the factual part (if any) that can be checked on its own. */
+function OpinionPanel({
+  opinion,
+  onCheck,
+  premiseChecked,
+  premisePending,
+}: {
+  opinion: OpinionInfo;
+  onCheck?: (text: string) => void;
+  premiseChecked?: boolean;
+  premisePending?: boolean;
+}) {
+  const markers = opinion.markers.filter(Boolean);
+  return (
+    <div className="mt-4 space-y-3">
+      {markers.length > 0 && (
+        <p className="flex items-start gap-2 text-sm text-muted">
+          <Scale className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
+          <span>
+            <span className="text-fg/90">Opinion words:</span>{" "}
+            {markers.map((m, i) => (
+              <Fragment key={m}>
+                {i > 0 && ", "}
+                <mark className="rounded bg-ice/10 px-1 text-fg">{m}</mark>
+              </Fragment>
+            ))}
+          </span>
+        </p>
+      )}
+      {opinion.factualPremise && (
+        <div className="rounded-xl border border-rule bg-ink/40 p-3.5 text-sm">
+          <p className="text-muted">
+            {opinion.premiseCheck || premisePending ? "It's an opinion, but it contains a factual claim:" : "The statement leans on a factual point that can be checked on its own:"}
+          </p>
+          <p className="mt-1.5 font-serif text-[17px] leading-snug text-fg italic">“{opinion.factualPremise}”</p>
+          {opinion.premiseCheck && !RATING_STYLE[opinion.premiseCheck.rating].onSpectrum ? (
+            <p className="mt-2.5 text-sm text-muted">
+              <span className="font-medium text-fg/90">
+                {opinion.premiseCheck.reasonCode === "OPINION" ? "That part is itself an opinion." : "That part couldn't be checked."}
+              </span>{" "}
+              {opinion.premiseCheck.reasonCode === "OPINION" ? "There's no factual claim left to verify." : "The reason is in the explanation below."}
+            </p>
+          ) : opinion.premiseCheck ? (
+            <div className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="text-muted">That part is</span>
+              <span className={cn("text-[22px] leading-none font-semibold tracking-[-0.01em]", RATING_STYLE[opinion.premiseCheck.rating].text)}>
+                {RATING_STYLE[opinion.premiseCheck.rating].word}
+              </span>
+              {RATING_STYLE[opinion.premiseCheck.rating].onSpectrum && (
+                <span className="text-xs text-faint">{BASIS_LABEL[opinion.premiseCheck.ratingBasis]}</span>
+              )}
+              {premiseChecked && (
+                <span className="inline-flex items-center gap-1 text-sm text-ice">
+                  <ArrowDown className="size-3.5" aria-hidden />
+                  Sources in the full check below
+                </span>
+              )}
+            </div>
+          ) : premisePending ? (
+            <p className="mt-2.5 inline-flex items-center gap-2 text-sm text-muted" role="status">
+              <Loader2 className="size-3.5 animate-spin text-ice" aria-hidden />
+              Checking this part against sources now…
+            </p>
+          ) : premiseChecked ? (
+            <p className="mt-2.5 inline-flex items-center gap-1.5 text-sm text-ice">
+              <ArrowDown className="size-3.5" aria-hidden />
+              Checked automatically below
+            </p>
+          ) : onCheck && (
+            <button
+              type="button"
+              onClick={() => onCheck(opinion.factualPremise!)}
+              className="mt-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-ice hover:underline"
+            >
+              Check this part
+              <ArrowRight className="size-3.5" aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ResultCard({
+  result,
+  reportId,
+  index,
+  total,
+  onCheck,
+  premiseChecked,
+  premisePending,
+  premiseLabel,
+}: {
+  /** True while this opinion's factual part is still being checked. */
+  premisePending?: boolean;
+  /** True when this opinion's factual premise was checked and is shown as its own result. */
+  premiseChecked?: boolean;
+  /** For a premise result: which claim it belongs to, e.g. "claim 1". */
+  premiseLabel?: string;
+  result: ClaimResult;
+  reportId: string;
+  index: number;
+  total: number;
+  /** Run a new check on a piece of text (used for an opinion's factual premise). */
+  onCheck?: (text: string) => void;
+}) {
   const [showOthers, setShowOthers] = useState(false);
   const [showMethod, setShowMethod] = useState(false);
   const rating = ratingOf(result);
   const v = RATING_STYLE[rating];
-  const Icon = ICON[rating];
+  const isOpinion = result.reasonCode === "OPINION";
+  const Icon = isOpinion ? Scale : ICON[rating];
+  const word = isOpinion ? "Opinion" : v.word;
   const flags = result.flags ?? [];
   const anchorPrefix = `${reportId}-${result.claimId}`;
   const decisive = result.sources.filter((s) => s.stance === "SUPPORTS" || s.stance === "CONTRADICTS");
@@ -78,12 +187,18 @@ export function ResultCard({ result, reportId, index, total }: { result: ClaimRe
   const showOriginal = result.originalClaim.trim().toLowerCase().replace(/[^a-z0-9]/g, "") !== result.normalizedClaim.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
   const checkable = !["OPINION", "PREDICTION", "QUESTION", "AMBIGUOUS", "NOT_A_CLAIM", "NOT_PUBLIC"].includes(result.reasonCode);
   const checkPath = result.checkPath ?? [];
+  const categoryLabel = result.domain && result.domain !== "MISC" ? CATEGORIES[result.domain]?.label : undefined;
 
   return (
-    <article className={cn("relative overflow-hidden rounded-2xl border border-rule bg-panel/70", v.glow)} aria-label={`Claim ${index + 1}: ${v.word}`}>
+    <article className={cn("relative overflow-hidden rounded-2xl border border-rule bg-panel/70", v.glow)} aria-label={`Claim ${index + 1}: ${word}`}>
       <span className={cn("absolute inset-y-0 left-0 w-1", v.rule)} aria-hidden />
       <div className="p-5 pl-6 sm:p-7 sm:pl-8">
-        {total > 1 && <p className="mb-3 text-xs text-faint">Claim {index + 1} of {total}</p>}
+        {total > 1 && (
+          <p className="mb-3 text-xs text-faint">
+            Claim {index + 1} of {total}
+            {result.premiseOf && <span className="text-muted"> · The fact behind the opinion in {premiseLabel ?? "the claim above"}, checked automatically</span>}
+          </p>
+        )}
 
         <motion.div
           className="flex flex-wrap items-center gap-x-4 gap-y-2"
@@ -92,8 +207,10 @@ export function ResultCard({ result, reportId, index, total }: { result: ClaimRe
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         >
           <Icon className={cn("size-9 sm:size-10", v.text)} strokeWidth={1.75} aria-hidden />
-          <h3 className={cn("text-[44px] leading-none font-semibold tracking-[-0.03em] sm:text-[56px]", v.text)}>{v.word}</h3>
-          {!v.onSpectrum && <Badge tone="neutral">{REASON_LABEL[result.reasonCode]}</Badge>}
+          <h3 className={cn("text-[44px] leading-none font-semibold tracking-[-0.03em] sm:text-[56px]", v.text)}>{word}</h3>
+          {!v.onSpectrum && (
+            <Badge tone="neutral">{isOpinion && result.opinion ? OPINION_KIND_LABEL[result.opinion.kind] : REASON_LABEL[result.reasonCode]}</Badge>
+          )}
           {flags.map((f) => (
             <Badge key={f.kind} tone="misleading">
               <TriangleAlert className="size-3" aria-hidden />
@@ -117,7 +234,10 @@ export function ResultCard({ result, reportId, index, total }: { result: ClaimRe
           <p className="mt-3 flex items-start gap-2 text-sm text-muted">
             <Landmark className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
             <span>
-              <span className="text-fg/90">{STAKES_LABEL[result.stakes]}.</span> {result.sourcePolicy.description}
+              <span className="text-fg/90">
+                {categoryLabel ? `${categoryLabel}, ${STAKES_LABEL[result.stakes].toLowerCase()}` : STAKES_LABEL[result.stakes]}.
+              </span>{" "}
+              {result.sourcePolicy.description}
             </span>
           </p>
         )}
@@ -139,6 +259,7 @@ export function ResultCard({ result, reportId, index, total }: { result: ClaimRe
         )}
 
         {result.attribution && <AttributionPanel attribution={result.attribution} />}
+        {isOpinion && result.opinion && <OpinionPanel opinion={result.opinion} onCheck={onCheck} premiseChecked={premiseChecked} premisePending={premisePending} />}
 
         <div className="mt-5 max-w-[68ch]">
           <Explanation text={result.explanation} anchorPrefix={anchorPrefix} ids={ids} />
@@ -166,11 +287,13 @@ export function ResultCard({ result, reportId, index, total }: { result: ClaimRe
             <dt className="sr-only">Verified at</dt>
             <dd>{new Date(result.verifiedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</dd>
           </div>
-          <div className="flex items-center gap-1.5">
-            <Timer className="size-3.5 text-faint" aria-hidden />
-            <dt className="sr-only">Processing time</dt>
-            <dd>{formatMs(result.timings.totalMs)}</dd>
-          </div>
+          {result.timings.totalMs > 0 && (
+            <div className="flex items-center gap-1.5">
+              <Timer className="size-3.5 text-faint" aria-hidden />
+              <dt className="sr-only">Processing time</dt>
+              <dd>{formatMs(result.timings.totalMs)}</dd>
+            </div>
+          )}
           {result.cached && (
             <div className="flex items-center gap-1.5">
               <Database className="size-3.5 text-faint" aria-hidden />

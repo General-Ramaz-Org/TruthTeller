@@ -17,6 +17,7 @@ import {
   type ClaimResult,
   type Verdict,
   type ParsedClaim,
+  type Rating,
   type RawSearchResult,
   type VerificationEvent,
   type VerificationReport,
@@ -41,6 +42,8 @@ export interface VerifyOptions {
   signal?: AbortSignal;
   /** Per-claim time budget override (e.g. a tighter one for live listening). */
   timeBudgetMs?: number;
+  /** Automatically check the factual premise of an opinion (default true). */
+  checkPremises?: boolean;
 }
 
 export function validateInput(raw: unknown, maxChars: number): string {
@@ -86,10 +89,41 @@ export async function verifyText(input: unknown, deps: EngineDeps, opts: VerifyO
     claims = [{ ...fallbackClaim(text), category: "NOT_A_CLAIM" }];
   }
   emit({ type: "stage", stage: "ANALYZING", status: "done", detail: `Found ${claims.length} proposition${claims.length === 1 ? "" : "s"}` });
-  emit({ type: "claims", claims: claims.map(({ id, normalizedClaim, category }) => ({ id, normalizedClaim, category })) });
+  const preview = claims.map(({ id, normalizedClaim, category }) => ({ id, normalizedClaim, category }));
+  emit({ type: "claims", claims: [...preview] });
 
-  const results = await mapWithConcurrency(claims, 3, (c) => verifyClaim(c, deps, { now, timezone, emit, signal: opts.signal, timeBudgetMs: opts.timeBudgetMs }));
-  return finish(results);
+  const checkOpts = { now, timezone, emit, signal: opts.signal, timeBudgetMs: opts.timeBudgetMs };
+  const groups = await mapWithConcurrency(claims, 3, async (c) => {
+    const result = await verifyClaim(c, deps, checkOpts);
+    const premise = result.reasonCode === "OPINION" ? result.opinion?.factualPremise : null;
+    if (!premise || opts.checkPremises === false) return [result];
+    // The opinion itself gets no verdict, but a fact it rests on is checked automatically.
+    preview.push({ id: `${c.id}-fact`, normalizedClaim: premise, category: "FACTUAL" as const });
+    emit({ type: "claims", claims: [...preview] });
+    const premiseResult = await checkPremise(premise, c.id, deps, checkOpts);
+    // Always say what happened to the factual part, even when it couldn't be rated.
+    const summary = premiseSummary(premise, premiseResult);
+    const opinionResult: ClaimResult = {
+      ...result,
+      opinion: {
+        ...result.opinion!,
+        premiseCheck: {
+          claimId: premiseResult?.claimId ?? `${c.id}-fact`,
+          rating: premiseResult?.rating ?? "COULD_NOT_CHECK",
+          ratingBasis: premiseResult?.ratingBasis ?? "NONE",
+          reasonCode: premiseResult?.reasonCode ?? "LLM_FAILED",
+          summary,
+        },
+      },
+      explanation: `${result.explanation} ${summary}`,
+    };
+    emit({ type: "claim_result", result: opinionResult });
+    // A separate card only when the factual part got a verdict worth showing sources for.
+    const rated = premiseResult && premiseResult.rating !== "NOT_CHECKABLE" && premiseResult.rating !== "COULD_NOT_CHECK";
+    if (rated) emit({ type: "claim_result", result: premiseResult });
+    return rated ? [opinionResult, premiseResult] : [opinionResult];
+  });
+  return finish(groups.flat());
 
   function finish(results: ClaimResult[]): VerificationReport {
     const totalMs = Date.now() - started;
@@ -109,13 +143,60 @@ export async function verifyText(input: unknown, deps: EngineDeps, opts: VerifyO
   }
 }
 
+const PREMISE_VERDICT: Record<Rating, string> = {
+  TRUE: "is true",
+  FALSE: "is false",
+  LIKELY_TRUE: "is likely true, though the evidence doesn't prove it",
+  LIKELY_FALSE: "is likely false, though the evidence doesn't prove it",
+  UNCERTAIN: "couldn't be settled either way from the evidence",
+  NOT_CHECKABLE: "couldn't be checked",
+  COULD_NOT_CHECK: "couldn't be checked because a search or AI step failed",
+};
+
+/** One or two sentences for the opinion card: "But it contains a factual claim, "…", which is false." */
+export function premiseSummary(premise: string, r: ClaimResult | null): string {
+  const claim = `“${premise.replace(/[.\s]+$/, "")}”`;
+  if (!r) return `It also contains a factual claim, ${claim}, but checking it failed. Try again.`;
+  if (r.reasonCode === "OPINION") return `The reason it gives, ${claim}, is itself an opinion, so there's no factual part to check.`;
+  if (r.rating === "NOT_CHECKABLE" || r.rating === "COULD_NOT_CHECK") {
+    return `It also contains a factual claim, ${claim}, which couldn't be checked. ${r.explanation}`;
+  }
+  return `But it contains a factual claim, ${claim}, which ${PREMISE_VERDICT[r.rating]}.`;
+}
+
+/**
+ * Check the factual premise of an opinion as its own claim. The premise is
+ * analyzed fresh (so it gets its own category, stakes and searches) and only
+ * checked if it really is a fact; premises of premises are never followed.
+ */
+async function checkPremise(
+  premise: string,
+  opinionId: string,
+  deps: EngineDeps,
+  o: { now: Date; timezone: string; emit: (e: VerificationEvent) => void; signal?: AbortSignal; timeBudgetMs?: number },
+): Promise<ClaimResult | null> {
+  let parsed: ParsedClaim | undefined;
+  try {
+    parsed = (await parseClaims(deps.llm, premise, { now: o.now, timezone: o.timezone, maxClaims: 1, signal: o.signal })).claims[0];
+  } catch {
+    return null;
+  }
+  if (!parsed) return null;
+  // The caller decides whether to show this result, so its own claim_result event is held back.
+  const quiet = (e: VerificationEvent) => {
+    if (e.type !== "claim_result") o.emit(e);
+  };
+  const result = await verifyClaim({ ...parsed, id: `${opinionId}-fact` }, deps, { ...o, emit: quiet });
+  return { ...result, premiseOf: opinionId };
+}
+
 function fallbackClaim(text: string): ParsedClaim {
   return {
     id: "c1",
     originalText: text,
     normalizedClaim: text,
     category: "AMBIGUOUS",
-    domain: "OTHER",
+    domain: "MISC",
     stakes: "MEDIUM",
     stakesReason: "",
     difficulty: "STANDARD",
@@ -143,13 +224,34 @@ interface ClaimContext {
   timeBudgetMs?: number;
 }
 
+/**
+ * "Not checkable" is a last resort. A vague claim with a clear most-common
+ * reading is checked under that reading, and the result says which reading
+ * was used. Only claims with no pickable reading ("He won the election")
+ * stay AMBIGUOUS.
+ */
+export function resolveVagueness(claim: ParsedClaim): ParsedClaim {
+  if (claim.category !== "AMBIGUOUS" || !claim.specificReading) return claim;
+  const reading = claim.specificReading.replace(/\s+/g, " ").trim();
+  return {
+    ...claim,
+    category: "FACTUAL",
+    normalizedClaim: reading,
+    ambiguityNote: `Checked using the most common reading: “${reading.replace(/[.\s]+$/, "")}”.${claim.ambiguityNote ? ` ${claim.ambiguityNote}` : ""}`,
+    specificReading: null,
+    // Search for the specific reading first; queries written for the vague wording come after.
+    searchQueries: [reading, ...claim.searchQueries.filter((q) => q.trim().toLowerCase() !== claim.normalizedClaim.trim().toLowerCase())].slice(0, 3),
+  };
+}
+
 /** Verify one already-extracted claim. Reusable by a streaming/live pipeline. */
-export async function verifyClaim(claimIn: ParsedClaim, deps: EngineDeps, ctx: ClaimContext): Promise<ClaimResult> {
+export async function verifyClaim(claimArg: ParsedClaim, deps: EngineDeps, ctx: ClaimContext): Promise<ClaimResult> {
   const t0 = Date.now();
+  const claimIn = resolveVagueness(claimArg);
   const { emit, now, timezone } = ctx;
   const verifiedAt = now.toISOString();
   const decision = assessCheckability(claimIn);
-  const claim: ParsedClaim = { ...claimIn, category: decision.category };
+  const claim: ParsedClaim = { ...claimIn, category: decision.category, opinion: decision.category === "OPINION" ? (decision.opinion ?? claimIn.opinion ?? null) : null };
   const done = (raw: ClaimResult) => {
     const r = applyRating(raw, claim);
     r.timings = { ...r.timings, totalMs: Date.now() - t0 };
@@ -244,7 +346,7 @@ async function runCheck(claim: ParsedClaim, level: CheckLevel, deps: EngineDeps,
   const verifiedAt = now.toISOString();
   const effort = effortFor(level, deps.config);
   const queries = generateSearchQueries(claim, effort.maxQueries, effort.includeClaimQuery);
-  const policy = policyFor(claim.stakes);
+  const policy = policyFor(claim.stakes, claim.domain);
   const { attributionDomains, authorityDomains } = officialSearchDomains(claim);
   const plan = buildSearchPlan({ queries, stakes: claim.stakes, authorityDomains, attributionDomains });
   const officialSteps = plan.filter((p) => p.includeDomains).length;
@@ -261,6 +363,7 @@ async function runCheck(claim: ParsedClaim, level: CheckLevel, deps: EngineDeps,
   const baseOpts: Omit<RetrievalOptions, "plan"> = {
     primaryQuery: claim.normalizedClaim,
     entities: claim.keyEntities,
+    category: claim.domain,
     useReference: claim.stakes !== "HIGH",
     attributionDomains,
     resultsPerQuery: effort.resultsPerQuery,

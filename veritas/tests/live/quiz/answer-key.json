@@ -1,0 +1,613 @@
+{
+  "source": "statement_quiz_answer_key.xlsx (Ralph)",
+  "categories": {
+    "Fact": "A verifiable statement that is true.",
+    "False fact": "A verifiable statement that is false; deliberately incorrect for the exercise.",
+    "Opinion": "A subjective preference or judgment, usually signaled clearly.",
+    "Radical opinion": "A proposal for sweeping change from prevailing institutions or norms; context-dependent, not necessarily harmful.",
+    "Opinion mistaken for fact": "A subjective value judgment phrased as an objective assertion.",
+    "Claim mistaken for opinion": "An objectively testable claim phrased as a personal belief; all examples here are true."
+  },
+  "answers": [
+    {
+      "no": 1,
+      "statement": "I prefer rainy days to sunny days.",
+      "category": "Opinion"
+    },
+    {
+      "no": 2,
+      "statement": "I believe Saturn has rings.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 3,
+      "statement": "I suspect that a dozen eggs means twelve eggs.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 4,
+      "statement": "Team sports are the most worthwhile extracurricular activity.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 5,
+      "statement": "Mercury is the closest planet to the Sun.",
+      "category": "Fact"
+    },
+    {
+      "no": 6,
+      "statement": "Venus is farther from the Sun than Neptune.",
+      "category": "False fact"
+    },
+    {
+      "no": 7,
+      "statement": "Blue is the prettiest color.",
+      "category": "Opinion"
+    },
+    {
+      "no": 8,
+      "statement": "I would rather have a small garden than a large lawn.",
+      "category": "Opinion"
+    },
+    {
+      "no": 9,
+      "statement": "A large family is the ideal family structure.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 10,
+      "statement": "All advertising in public spaces should be outlawed.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 11,
+      "statement": "The most rewarding career is teaching.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 12,
+      "statement": "I think the Moon has weaker surface gravity than Earth.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 13,
+      "statement": "All penguins live at the North Pole.",
+      "category": "False fact"
+    },
+    {
+      "no": 14,
+      "statement": "City skylines are beautiful at night.",
+      "category": "Opinion"
+    },
+    {
+      "no": 15,
+      "statement": "Chocolate ice cream tastes better than vanilla.",
+      "category": "Opinion"
+    },
+    {
+      "no": 16,
+      "statement": "The equator divides Earth into northern and southern hemispheres.",
+      "category": "Fact"
+    },
+    {
+      "no": 17,
+      "statement": "Bats are completely blind.",
+      "category": "False fact"
+    },
+    {
+      "no": 18,
+      "statement": "Every country should abolish its national borders.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 19,
+      "statement": "Oxygen is the most abundant gas in Earth's atmosphere.",
+      "category": "False fact"
+    },
+    {
+      "no": 20,
+      "statement": "I think Antarctica is colder on average than Africa.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 21,
+      "statement": "Board games are a fun way to spend an evening.",
+      "category": "Opinion"
+    },
+    {
+      "no": 22,
+      "statement": "Modern architecture is inferior to traditional architecture.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 23,
+      "statement": "A handwritten essay is more meaningful than a typed essay.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 24,
+      "statement": "Earth rotates on its axis.",
+      "category": "Fact"
+    },
+    {
+      "no": 25,
+      "statement": "Mount Everest is below sea level.",
+      "category": "False fact"
+    },
+    {
+      "no": 26,
+      "statement": "Private ownership of land should be abolished.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 27,
+      "statement": "A productive day is a day spent working.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 28,
+      "statement": "In my opinion, seven is a prime number.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 29,
+      "statement": "A standard chessboard has 64 squares.",
+      "category": "Fact"
+    },
+    {
+      "no": 30,
+      "statement": "The standard working week should be reduced to ten hours for everyone.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 31,
+      "statement": "The Atlantic Ocean is the largest ocean on Earth.",
+      "category": "False fact"
+    },
+    {
+      "no": 32,
+      "statement": "The greatest novels have tragic endings.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 33,
+      "statement": "A triangle has three sides.",
+      "category": "Fact"
+    },
+    {
+      "no": 34,
+      "statement": "All private cars should be banned from cities.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 35,
+      "statement": "Spiders have eight legs.",
+      "category": "Fact"
+    },
+    {
+      "no": 36,
+      "statement": "In my view, a meter contains 100 centimeters.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 37,
+      "statement": "Nobody should be allowed to inherit wealth.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 38,
+      "statement": "The Moon reflects sunlight.",
+      "category": "Fact"
+    },
+    {
+      "no": 39,
+      "statement": "The finest literature is written for adults.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 40,
+      "statement": "An octopus has three hearts.",
+      "category": "Fact"
+    },
+    {
+      "no": 41,
+      "statement": "The square root of 81 is 8.",
+      "category": "False fact"
+    },
+    {
+      "no": 42,
+      "statement": "I believe Jupiter is larger than Earth.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 43,
+      "statement": "A successful life requires a prestigious career.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 44,
+      "statement": "Lightning never strikes the same place twice.",
+      "category": "False fact"
+    },
+    {
+      "no": 45,
+      "statement": "A standard piano has 100 keys.",
+      "category": "False fact"
+    },
+    {
+      "no": 46,
+      "statement": "I prefer dogs to cats.",
+      "category": "Opinion"
+    },
+    {
+      "no": 47,
+      "statement": "I believe the boiling point of pure water is 100°C at standard atmospheric pressure.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 48,
+      "statement": "Every public road should be converted into pedestrian or transit space.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 49,
+      "statement": "A kilometer contains 1,000 meters.",
+      "category": "Fact"
+    },
+    {
+      "no": 50,
+      "statement": "I prefer books with happy endings.",
+      "category": "Opinion"
+    },
+    {
+      "no": 51,
+      "statement": "A hexagon has eight sides.",
+      "category": "False fact"
+    },
+    {
+      "no": 52,
+      "statement": "Plants use light energy during photosynthesis.",
+      "category": "Fact"
+    },
+    {
+      "no": 53,
+      "statement": "I find silence comforting.",
+      "category": "Opinion"
+    },
+    {
+      "no": 54,
+      "statement": "Copyright should be abolished worldwide.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 55,
+      "statement": "Every city should prohibit the construction of detached houses.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 56,
+      "statement": "Formal clothing is more elegant than casual clothing.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 57,
+      "statement": "Autumn is my favorite season.",
+      "category": "Opinion"
+    },
+    {
+      "no": 58,
+      "statement": "All mammals lay eggs.",
+      "category": "False fact"
+    },
+    {
+      "no": 59,
+      "statement": "Practicality is the defining feature of good design.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 60,
+      "statement": "An adult butterfly has eight legs.",
+      "category": "False fact"
+    },
+    {
+      "no": 61,
+      "statement": "In my view, a byte consists of eight bits in modern computing.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 62,
+      "statement": "Jazz is the most sophisticated form of music.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 63,
+      "statement": "All universities should eliminate degree requirements and credentials.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 64,
+      "statement": "Adult insects have six legs.",
+      "category": "Fact"
+    },
+    {
+      "no": 65,
+      "statement": "Humans have three lungs.",
+      "category": "False fact"
+    },
+    {
+      "no": 66,
+      "statement": "I think the chemical symbol for iron is Fe.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 67,
+      "statement": "I would say that a right angle measures 90 degrees.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 68,
+      "statement": "Sound cannot travel through a perfect vacuum.",
+      "category": "Fact"
+    },
+    {
+      "no": 69,
+      "statement": "All commercial air travel should be prohibited.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 70,
+      "statement": "All supermarkets should be replaced by community-run food distribution centers.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 71,
+      "statement": "Carbon dioxide contains carbon and oxygen.",
+      "category": "Fact"
+    },
+    {
+      "no": 72,
+      "statement": "All professional sports should become unpaid activities.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 73,
+      "statement": "I find classical music relaxing.",
+      "category": "Opinion"
+    },
+    {
+      "no": 74,
+      "statement": "I would argue that a square has four equal sides.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 75,
+      "statement": "All elections should be replaced by random citizen selection.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 76,
+      "statement": "I think school uniforms look nice.",
+      "category": "Opinion"
+    },
+    {
+      "no": 77,
+      "statement": "It seems to me that copper conducts electricity.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 78,
+      "statement": "Every company should be required to give away half its profits.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 79,
+      "statement": "I enjoy swimming more than running.",
+      "category": "Opinion"
+    },
+    {
+      "no": 80,
+      "statement": "Whales are mammals.",
+      "category": "Fact"
+    },
+    {
+      "no": 81,
+      "statement": "The Great Wall of China is visible from the Moon with the naked eye.",
+      "category": "False fact"
+    },
+    {
+      "no": 82,
+      "statement": "The human skeleton is made entirely of cartilage.",
+      "category": "False fact"
+    },
+    {
+      "no": 83,
+      "statement": "I find superhero movies boring.",
+      "category": "Opinion"
+    },
+    {
+      "no": 84,
+      "statement": "Pure water freezes at 0°C at standard atmospheric pressure.",
+      "category": "Fact"
+    },
+    {
+      "no": 85,
+      "statement": "Physical strength is the most admirable human quality.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 86,
+      "statement": "The chemical symbol for silver is Si.",
+      "category": "False fact"
+    },
+    {
+      "no": 87,
+      "statement": "Spicy food is delicious.",
+      "category": "Opinion"
+    },
+    {
+      "no": 88,
+      "statement": "Traditional recipes are superior to modern variations.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 89,
+      "statement": "Money should be replaced entirely by a system of shared resources.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 90,
+      "statement": "A leap year has 366 days.",
+      "category": "Fact"
+    },
+    {
+      "no": 91,
+      "statement": "Earth has two natural moons of comparable size.",
+      "category": "False fact"
+    },
+    {
+      "no": 92,
+      "statement": "A quiet neighborhood is the ideal place to live.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 93,
+      "statement": "I would rather read than watch television.",
+      "category": "Opinion"
+    },
+    {
+      "no": 94,
+      "statement": "The proper purpose of art is to communicate beauty.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 95,
+      "statement": "Every workplace should be owned by its workers.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 96,
+      "statement": "I think old houses have more charm.",
+      "category": "Opinion"
+    },
+    {
+      "no": 97,
+      "statement": "I think the Earth is older than one billion years.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 98,
+      "statement": "The Roman numeral X represents ten.",
+      "category": "Fact"
+    },
+    {
+      "no": 99,
+      "statement": "The human heart has four chambers.",
+      "category": "Fact"
+    },
+    {
+      "no": 100,
+      "statement": "A kilogram contains 100 grams.",
+      "category": "False fact"
+    },
+    {
+      "no": 101,
+      "statement": "Homework should be abolished in every school.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 102,
+      "statement": "Originality is more valuable than technical skill.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 103,
+      "statement": "All national governments should merge into one world government.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 104,
+      "statement": "The Sahara is located in South America.",
+      "category": "False fact"
+    },
+    {
+      "no": 105,
+      "statement": "Pineapple belongs on pizza.",
+      "category": "Opinion"
+    },
+    {
+      "no": 106,
+      "statement": "I believe sound travels faster in water than in air under ordinary conditions.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 107,
+      "statement": "I think the Nile flows into the Mediterranean Sea.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 108,
+      "statement": "Gold has the chemical symbol Au.",
+      "category": "Fact"
+    },
+    {
+      "no": 109,
+      "statement": "The best education is one focused on science.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 110,
+      "statement": "All grades and examinations should be eliminated from education.",
+      "category": "Radical opinion"
+    },
+    {
+      "no": 111,
+      "statement": "The Pacific Ocean is larger than the Atlantic Ocean.",
+      "category": "Fact"
+    },
+    {
+      "no": 112,
+      "statement": "I believe the adult human body typically has 206 bones.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 113,
+      "statement": "I believe Australia lies entirely south of the equator.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 114,
+      "statement": "The Sun revolves around Earth once every day.",
+      "category": "False fact"
+    },
+    {
+      "no": 115,
+      "statement": "I suspect that ice is less dense than liquid water near freezing.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 116,
+      "statement": "Minimalism is the ideal approach to interior design.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 117,
+      "statement": "I would argue that the Earth orbits the Sun.",
+      "category": "Claim mistaken for opinion"
+    },
+    {
+      "no": 118,
+      "statement": "Camping is more enjoyable than staying in a hotel.",
+      "category": "Opinion"
+    },
+    {
+      "no": 119,
+      "statement": "Mathematics is the most important school subject.",
+      "category": "Opinion mistaken for fact"
+    },
+    {
+      "no": 120,
+      "statement": "I like handwritten letters more than emails.",
+      "category": "Opinion"
+    }
+  ]
+}

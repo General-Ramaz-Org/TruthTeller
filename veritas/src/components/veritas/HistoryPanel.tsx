@@ -53,7 +53,7 @@ export function HistoryPanel({
               >
                 <span className="flex items-center gap-1.5">
                   {r.claims.map((c) => (
-                    <span key={c.claimId} className={cn("size-2 rounded-full", RATING_STYLE[ratingOf(c)].rule)} title={RATING_STYLE[ratingOf(c)].word} />
+                    <span key={c.claimId} className={cn("size-2 rounded-full", RATING_STYLE[ratingOf(c)].rule)} title={c.reasonCode === "OPINION" ? "Opinion" : RATING_STYLE[ratingOf(c)].word} />
                   ))}
                   <span className="ml-1 text-[11px] text-faint">{ago(r.verifiedAt)}</span>
                   {r.mode === "DEMO" && <span className="text-[11px] text-unverified">demo</span>}

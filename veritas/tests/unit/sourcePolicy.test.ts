@@ -43,14 +43,14 @@ describe("agency registry", () => {
       attributedSource: "the FBI",
       attributedDomains: ["fbi.gov", "fakenews.com"],
       authoritySources: ["U.S. Customs and Border Protection", "cnn.com", "dhs.gov"],
-      domain: "STATISTICS",
+      domain: "GOVERNMENT_STATISTICS",
     });
     assert.ok(r.attributionDomains.includes("fbi.gov"));
     assert.ok(!r.attributionDomains.includes("fakenews.com"));
     assert.ok(r.authorityDomains.includes("cbp.gov") && r.authorityDomains.includes("dhs.gov"));
     assert.ok(!r.authorityDomains.includes("cnn.com"));
     // No suggestions: fall back to agencies registered for the topic.
-    const fb = officialSearchDomains({ attributedSource: null, attributedDomains: [], authoritySources: [], domain: "STATISTICS" });
+    const fb = officialSearchDomains({ attributedSource: null, attributedDomains: [], authoritySources: [], domain: "GOVERNMENT_STATISTICS" });
     assert.ok(fb.authorityDomains.includes("census.gov") && fb.authorityDomains.includes("bls.gov"));
   });
 });
@@ -82,7 +82,7 @@ describe("search plan by stakes", () => {
 // A high-stakes statistic like the debate example.
 const BORDER: ClaimSpec = {
   normalized_claim: "There were 2.4 million southwest border encounters in fiscal year 2023.",
-  domain: "STATISTICS",
+  domain: "GOVERNMENT_STATISTICS",
   stakes: "HIGH",
   search_queries: ["southwest border encounters fiscal year 2023"],
   authority_sources: ["U.S. Customs and Border Protection"],
@@ -144,7 +144,7 @@ describe("HIGH stakes: only official non-partisan sources decide", () => {
 });
 
 describe("MEDIUM stakes", () => {
-  const MED: ClaimSpec = { normalized_claim: "The Civil Rights Act was signed in 1964.", stakes: "MEDIUM", domain: "HISTORY_GEOGRAPHY", authority_sources: ["archives.gov"] };
+  const MED: ClaimSpec = { normalized_claim: "The Civil Rights Act was signed in 1964.", stakes: "MEDIUM", domain: "HISTORY_TRIVIA", authority_sources: ["archives.gov"] };
   it("one reference work is not enough", async () => {
     const wiki = new MockProvider("wikipedia", () => [hit("https://en.wikipedia.org/wiki/CRA", "The Civil Rights Act of 1964 was signed into law in 1964.", "CRA", "wikipedia")], "reference");
     const llm = new MockLlm({ record_claims: () => claimsOutput(MED), record_assessment: (c) => judge(c.user, "TRUE", [{ match: "signed into law in 1964", stance: "SUPPORTS" }]) });

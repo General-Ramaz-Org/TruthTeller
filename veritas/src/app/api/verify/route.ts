@@ -1,3 +1,4 @@
+import { requireSignIn } from "@/lib/auth/handlers";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { demoReport } from "@/lib/veritas/demo";
 import { verifyText } from "@/lib/veritas/engine";
@@ -24,6 +25,10 @@ function json(body: unknown, status: number, extra: Record<string, string> = {})
  * by the engine only as each step actually runs, so the UI's progress is real.
  */
 export async function POST(req: Request) {
+  // When sign-in is required, only signed-in users can spend API credits on fact-checks.
+  const denied = await requireSignIn(req);
+  if (denied) return denied;
+
   const rl = rateLimit(clientKey(req), RATE_LIMIT, 60_000);
   if (!rl.ok) return json({ code: "RATE_LIMITED", message: `Too many requests. Try again in ${rl.retryAfterSec}s.` }, 429, { "retry-after": String(rl.retryAfterSec) });
 

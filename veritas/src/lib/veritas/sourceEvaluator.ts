@@ -1,4 +1,6 @@
+import { categoryTier } from "./claimCategories";
 import { agencyForHost, isPoliticalOffice } from "./sourcePolicy";
+import type { ClaimDomain } from "./types";
 import type { EvidenceRecord, SourceTier } from "./types";
 import { jaccard, registrableDomain, wordShingles } from "./util";
 
@@ -93,6 +95,8 @@ export function assessSource(
   host: string,
   claimEntities: string[],
   publisherHint?: string,
+  /** The claim's category: decides which sites count as authoritative for it. */
+  category?: ClaimDomain,
 ): { tier: SourceTier; tierReason: string; publisher: string } {
   const reg = registrableDomain(host);
   if (isPoliticalOffice(host)) {
@@ -102,6 +106,10 @@ export function assessSource(
   const agency = agencyForHost(host);
   if (agency) return { tier: "PRIMARY", tierReason: "Official non-partisan agency or institution", publisher: agency.name };
   const known = KNOWN[reg] ?? KNOWN[host];
+  const fromCategory = categoryTier(host, category);
+  if (fromCategory) {
+    return { tier: fromCategory.tier, tierReason: fromCategory.reason, publisher: fromCategory.name ?? known?.name ?? publisherHint ?? titleCaseDomain(reg) };
+  }
   if (known) return { tier: known.tier, tierReason: TIER_REASON[known.tier], publisher: known.name };
 
   const tld = host.split(".").pop() ?? "";

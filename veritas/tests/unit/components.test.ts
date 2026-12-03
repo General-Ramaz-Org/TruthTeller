@@ -24,7 +24,7 @@ const baseClaim: ParsedClaim = {
   originalText: "x",
   normalizedClaim: "Paris is the capital of France.",
   category: "FACTUAL",
-  domain: "OTHER",
+  domain: "MISC",
   stakes: "LOW",
   stakesReason: "",
   difficulty: "STANDARD",

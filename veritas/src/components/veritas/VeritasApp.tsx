@@ -1,15 +1,17 @@
 "use client";
 
-import { Check, Copy, KeyRound, TriangleAlert } from "lucide-react";
+import { Check, Copy, KeyRound, LogOut, TriangleAlert, UserRound } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { addToHistory, clearHistory, loadHistory, removeFromHistory } from "@/lib/client/history";
+import { useAuth } from "@/lib/client/useAuth";
 import { useVerification } from "@/lib/client/useVerification";
 import type { ServiceStatus } from "@/lib/veritas/factory";
 import { reportToText } from "@/lib/veritas/resultFormatter";
 import type { VerificationReport } from "@/lib/veritas/types";
 import { cn } from "@/lib/utils";
+import { AuthPanel } from "./AuthPanel";
 import { ClaimComposer } from "./ClaimComposer";
 import { HistoryPanel } from "./HistoryPanel";
 import { PipelineTrack } from "./PipelineTrack";
@@ -58,6 +60,8 @@ export function VeritasApp() {
   const [history, setHistory] = useState<VerificationReport[]>([]);
   const [status, setStatus] = useState<ServiceStatus | null>(null);
   const [copied, setCopied] = useState(false);
+  const { auth, refresh: refreshAuth, signedIn, signOut } = useAuth();
+  const [showSignIn, setShowSignIn] = useState(false);
 
   useEffect(() => {
     setHistory(loadHistory());
@@ -72,6 +76,12 @@ export function VeritasApp() {
   const report = state.report;
   const results = report?.claims ?? [...state.partialResults].sort((a, b) => a.claimId.localeCompare(b.claimId));
   const notConfigured = status && !status.llm.configured && !status.demoMode;
+  const mustSignIn = auth.enabled && auth.requireLogin && !auth.loading && !auth.user;
+
+  // A session that expired mid-use: re-check, which brings back the sign-in screen.
+  useEffect(() => {
+    if (state.error?.code === "AUTH_REQUIRED") void refreshAuth();
+  }, [state.error?.code, refreshAuth]);
 
   const copy = async () => {
     if (!report) return;
@@ -95,7 +105,27 @@ export function VeritasApp() {
               <p className="mt-1.5 text-sm text-muted">Real-time intelligence. Evidence-based truth.</p>
             </div>
           </div>
-          <StatusDots status={status} />
+          <div className="flex flex-col items-end gap-2.5">
+            {auth.enabled && auth.user && (
+              <div className="flex items-center gap-2 text-sm">
+                <UserRound className="size-4 text-faint" aria-hidden />
+                <span className="max-w-[220px] truncate text-fg/90" title={auth.user.email}>
+                  {auth.user.email}
+                </span>
+                <Button variant="ghost" size="sm" onClick={() => void signOut()} className="-mr-2 h-7">
+                  <LogOut />
+                  Sign out
+                </Button>
+              </div>
+            )}
+            {auth.enabled && !auth.user && !auth.loading && !auth.requireLogin && !showSignIn && (
+              <Button variant="outline" size="sm" onClick={() => setShowSignIn(true)}>
+                <UserRound />
+                Sign in
+              </Button>
+            )}
+            <StatusDots status={status} />
+          </div>
         </header>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -114,7 +144,17 @@ export function VeritasApp() {
               </div>
             )}
 
-            <ClaimComposer value={input} onChange={setInput} onSubmit={run} running={state.status === "running"} />
+            {mustSignIn || (showSignIn && !auth.user) ? (
+              <AuthPanel
+                onSignedIn={(u) => {
+                  signedIn(u);
+                  setShowSignIn(false);
+                }}
+                onCancel={mustSignIn ? undefined : () => setShowSignIn(false)}
+              />
+            ) : null}
+
+            {!mustSignIn && <ClaimComposer value={input} onChange={setInput} onSubmit={run} running={state.status === "running"} />}
 
             {state.status !== "idle" && state.startedAt !== null && report?.mode !== "DEMO" && <PipelineTrack state={state} />}
 
@@ -161,12 +201,28 @@ export function VeritasApp() {
                   </div>
                 )}
                 {results.map((r, i) => (
-                  <ResultCard key={`${report?.id ?? "live"}-${r.claimId}`} result={r} reportId={report?.id ?? "live"} index={i} total={report?.claims.length ?? state.claimPreview.length} />
+                  <ResultCard
+                    key={`${report?.id ?? "live"}-${r.claimId}`}
+                    result={r}
+                    reportId={report?.id ?? "live"}
+                    index={i}
+                    total={report?.claims.length ?? state.claimPreview.length}
+                    premiseChecked={results.some((p) => p.premiseOf === r.claimId)}
+                    premisePending={
+                      !report && state.claimPreview.some((p) => p.id === `${r.claimId}-fact`) && !results.some((p) => p.premiseOf === r.claimId)
+                    }
+                    premiseLabel={r.premiseOf ? `claim ${results.findIndex((p) => p.claimId === r.premiseOf) + 1}` : undefined}
+                    onCheck={(text) => {
+                      setInput(text);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                      void run(text);
+                    }}
+                  />
                 ))}
               </section>
             )}
 
-            {state.status === "idle" && !notConfigured && (
+            {state.status === "idle" && !notConfigured && !mustSignIn && (
               <p className="max-w-[62ch] text-sm leading-relaxed text-faint">
                 Veritas splits your statement into individual claims, searches the web and Wikipedia for evidence, and only says True or False when
                 independent, reliable sources back it up. Everything else is marked Unverified.

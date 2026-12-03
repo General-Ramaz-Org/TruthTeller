@@ -1,4 +1,4 @@
-import type { AttributionStatus, CheckLevel, ClaimResult, Rating, RatingBasis, EvidenceStrength, PipelineStage, ReasonCode, SourceTier, Stakes, Stance, Verdict } from "@/lib/veritas/types";
+import type { AttributionStatus, CheckLevel, ClaimResult, OpinionKind, Rating, RatingBasis, EvidenceStrength, PipelineStage, ReasonCode, SourceTier, Stakes, Stance, Verdict } from "@/lib/veritas/types";
 
 export const VERDICT_STYLE: Record<Verdict, { text: string; rule: string; glow: string; tone: "pos" | "neg" | "misleading" | "unverified"; word: string }> = {
   TRUE: { text: "text-true", rule: "bg-true", glow: "shadow-[0_0_60px_-20px_rgba(67,209,151,0.55)]", tone: "pos", word: "True" },
@@ -53,6 +53,14 @@ export const REASON_LABEL: Record<ReasonCode, string> = {
   NO_RESULTS: "No sources found",
   SEARCH_FAILED: "Search unavailable",
   LLM_FAILED: "Analysis failed",
+};
+
+export const OPINION_KIND_LABEL: Record<OpinionKind, string> = {
+  PRESCRIPTION: "What should happen",
+  VALUE_JUDGMENT: "Value judgment",
+  CONTESTED_LABEL: "Disputed label",
+  SPECULATION: "Motive or what-if",
+  TASTE: "Personal taste",
 };
 
 export const STRENGTH_LABEL: Record<EvidenceStrength, { word: string; bars: number }> = {

@@ -8,3 +8,4 @@ env copy.local
 next-env.d.ts
 .DS_Store
 tests/live/last-run.txt
+tests/live/quiz/results-*

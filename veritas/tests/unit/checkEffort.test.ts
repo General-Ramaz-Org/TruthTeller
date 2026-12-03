@@ -95,7 +95,7 @@ describe("quick checks", () => {
 
 const STAT: ClaimSpec = {
   normalized_claim: "There were 2.4 million southwest border encounters in fiscal year 2023.",
-  domain: "STATISTICS",
+  domain: "GOVERNMENT_STATISTICS",
   stakes: "HIGH",
   difficulty: "HARD",
   search_queries: ["southwest border encounters fiscal year 2023"],

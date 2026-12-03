@@ -83,15 +83,18 @@ export type CheckLevel = "QUICK" | "STANDARD" | "DEEP";
 /** How much is riding on a claim; decides which sources may settle it. */
 export type Stakes = "LOW" | "MEDIUM" | "HIGH";
 
+/**
+ * What kind of fact a claim is. Decides which sites are authoritative for it
+ * (see claimCategories.ts). MISC uses the general stakes rules.
+ */
 export type ClaimDomain =
-  | "STATISTICS"
+  | "GOVERNMENT_STATISTICS"
   | "LAW_POLICY"
   | "SCIENCE_HEALTH"
   | "ELECTIONS"
-  | "HISTORY_GEOGRAPHY"
-  | "SPORTS_ENTERTAINMENT"
-  | "PRODUCTS_BUSINESS"
-  | "OTHER";
+  | "SPORTS"
+  | "HISTORY_TRIVIA"
+  | "MISC";
 
 export interface SourcePolicy {
   stakes: Stakes;
@@ -124,6 +127,26 @@ export type ClaimCategory =
   | "QUESTION"
   | "AMBIGUOUS"
   | "NOT_A_CLAIM";
+
+/**
+ * Why a statement is an opinion rather than a fact.
+ *  PRESCRIPTION     what should or shouldn't happen ("X should be banned")
+ *  VALUE_JUDGMENT   good/bad, right/wrong, moral or immoral
+ *  CONTESTED_LABEL  a label credible experts and institutions genuinely dispute for this case
+ *  SPECULATION      motives, intentions, or what would have happened otherwise
+ *  TASTE            personal preference ("best food")
+ */
+export type OpinionKind = "PRESCRIPTION" | "VALUE_JUDGMENT" | "CONTESTED_LABEL" | "SPECULATION" | "TASTE";
+
+export interface OpinionInfo {
+  kind: OpinionKind;
+  /** The speaker's own words that make it an opinion, e.g. ["should have never been abolished"]. */
+  markers: string[];
+  /** A separate factual premise inside the opinion that could be checked on its own, if there is one. */
+  factualPremise: string | null;
+  /** The outcome of checking that premise automatically (its full result is listed separately). */
+  premiseCheck?: { claimId: string; rating: Rating; ratingBasis: RatingBasis; reasonCode?: ReasonCode; summary: string } | null;
+}
 
 export type TimeSensitivity = "NONE" | "TIME_SENSITIVE" | "CURRENT_CLOCK";
 
@@ -158,7 +181,11 @@ export interface ParsedClaim {
   /** Agencies or official domains that would be authoritative for this fact. */
   authoritySources: string[];
   categoryReason: string;
+  /** Set for OPINION claims: what kind of opinion, and which words make it one. */
+  opinion?: OpinionInfo | null;
   ambiguityNote: string | null;
+  /** For an AMBIGUOUS claim: its most common specific reading, which is checked instead of giving up. */
+  specificReading?: string | null;
   timeSensitivity: TimeSensitivity;
   clockAssertion: ClockAssertion | null;
   searchQueries: string[];
@@ -260,6 +287,10 @@ export interface ClaimResult {
   gateNote: string | null;
   modelProposedVerdict: Verdict | null;
   ambiguityNote: string | null;
+  /** Present when the statement is an opinion (rating NOT_CHECKABLE, reason OPINION). */
+  opinion: OpinionInfo | null;
+  /** Set when this result is the factual premise of an opinion, checked automatically: the opinion's claimId. */
+  premiseOf?: string;
   sources: SourceCitation[];
   stats: {
     sourcesConsidered: number;

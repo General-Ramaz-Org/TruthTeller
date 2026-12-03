@@ -12,7 +12,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/unit/*.test.ts",
-    "eval:live": "tsx tests/live/runLiveEval.ts"
+    "eval:live": "tsx tests/live/runLiveEval.ts",
+    "eval:quiz": "tsx tests/live/runQuiz.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

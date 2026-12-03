@@ -108,10 +108,47 @@ Each in-between result states its **basis**, strongest first (`src/lib/veritas/r
 AI judgment never overrides evidence, and only the Proven basis produces True or False.
 
 Outside the spectrum:
-- **Not checkable** — opinion, prediction, question, ambiguous, not a claim, or private information.
+- **Opinion** — see below. Never rated true or false.
+- **Not checkable** — prediction, question, ambiguous, not a claim, or private information.
 - **Couldn't check** — a search or AI step failed; not a judgment about the claim.
 
 **Flags** sit on top of any result. Today there is one: **Wrong source credited** (the figure is right but came from a different agency than the speaker named), shown as e.g. *True ⚠ Wrong source credited*.
+
+### Fact vs opinion
+
+Veritas only rates facts. If a statement carries any opinion, it comes back as **Opinion**, never True or False. The test: could neutral evidence settle it, with people on both sides agreeing on what counts as proof? If the answer depends on values, it's opinion.
+
+| Kind of opinion | Example | Result |
+|---|---|---|
+| What should happen | "Slavery should never have been abolished because it helped the economy" | **Opinion** (the reason doesn't make it a fact) |
+| Value judgment | "Israel's conduct in Gaza after October 7 was justified" · "Hamas's actions were justified" | **Opinion** |
+| Disputed label | A label like genocide or war crime applied where credible experts and institutions genuinely disagree and no ruling settles it | **Opinion** |
+| Motive or what-if | "Congress passed the bill just to help corporations" | **Opinion** |
+| Personal taste | "LeBron is the greatest of all time" | **Opinion** |
+
+These stay facts and are checked:
+- **Events, even on contested topics**: "Israel started the war on October 7" → checked (and false). "Hamas attacked Israel on October 7" → checked.
+- **Measurable superlatives**: "LeBron is the NBA's all-time leading scorer."
+- **Reports of someone's opinion**: "The CDC recommends a yearly flu shot" is a fact about what the CDC says.
+- **Hedged facts**: "I think unemployment is 4%" is still a factual claim; "I think" is about certainty, not values.
+- **Labels that are settled or baseless**: "The Holocaust was a genocide" (settled), "Facebook is committing a genocide" (no credible source says so, so it can be shown false).
+
+When a sentence mixes a fact and an opinion joined by "and" or as separate sentences, they're split: the fact is checked and the opinion is labelled. **Facts inside opinions are checked automatically.** "Slavery positively affected the American economy" is an opinion, but it asserts something factual: that slavery contributed to the economy. Veritas pulls that fact out (keeping the speaker's own subject and scope, dropping only the judgment words), checks it like any other claim, and reports both on the opinion card: *"Opinion. But it contains a factual claim, "…", which is true / false / likely false…"*. The fact's full check, with its sources, appears as its own result right below. If nothing factual is left once the judgment is removed ("Blue is the prettiest color"), there's nothing to check. Premise checks can be turned off with `checkPremises: false` (the quiz does this, since it only scores fact vs opinion).
+
+Two layers decide this: the extraction prompt (`claimParser.ts`) classifies each proposition and records the opinion words, and a deterministic safety net (`factCheckabilityClassifier.ts`) turns any "factual" statement containing words like *should*, *deserves*, *immoral* or *justified* into an opinion, unless it's reporting what someone else said. The safety net can only make a statement less checkable, never more.
+
+### "Not checkable" is a last resort
+
+A statement only comes back **Not checkable** when there's truly nothing to check:
+
+| Stays not checkable | Why |
+|---|---|
+| Opinion with no factual part ("Blue is the prettiest color") | Values, not facts. If an opinion contains a fact, the fact is checked. |
+| Prediction, question | Nothing has been asserted about the world yet. |
+| Private information ("my cousin earns $90k") | No public source could confirm it. |
+| A claim with no identifiable subject ("He won the election") | It's unknown who or what it's about. |
+
+Everything else gets checked. **Vague wording doesn't block a check**: "There was overpopulation in Europe during WWII" is checked against what historians and population data say, with a note about the vague word. If a claim is ambiguous but has a clear most-common reading, Veritas checks that reading and says so on the card: *"Checked using the most common reading: "…"."* When the factual part of an opinion can't be checked, the opinion card always says why instead of dropping it.
 
 ### Source rules by stakes (debate mode)
 
@@ -126,6 +163,22 @@ Each claim is classified as **low**, **medium** or **high** stakes when it is ex
 - High-stakes searches are limited to official sites (Tavily `include_domains`), using a registry of agencies (Census, BLS, CBP, FBI, CDC, NIH, courts, congress.gov and more). Wikipedia is skipped.
 - News outlets, fact-check sites and political offices (White House, members' and governors' pages) are shown **for context only** on medium and high-stakes claims. Think tanks and advocacy groups are never treated as official.
 - **Credited sources are checked.** If the speaker says "according to the FBI", Veritas also searches the FBI's own sites. If the number is right but only a different agency published it, the verdict is **MISLEADING** (reason `MISATTRIBUTED`). If the credited source can't be found publishing it, the result says so without claiming they didn't.
+
+### Claim categories: which sites count for which claims
+
+Each claim is sorted into a category, and each category has its own list of authoritative sites (`src/lib/veritas/claimCategories.ts`, edit the lists there). Authoritative sites count as **official** evidence for that category and are searched first:
+
+| Category | Authoritative sites | Also counts | Minimum stakes |
+|---|---|---|---|
+| Government statistics | The agency that produces the data: Census, BLS, BEA, CBO, Federal Reserve, FBI crime data, CBP, DHS, CDC, NCES, World Bank, IMF, OECD | | High |
+| Law and policy | congress.gov, govinfo.gov, Federal Register, U.S. Code, Supreme Court, federal and state courts, state legislatures | | High |
+| Science and health | NASA, NIH, CDC, FDA, NOAA, WHO; peer-reviewed journals (Nature, Science, NEJM, Lancet, JAMA); universities | Britannica, Mayo Clinic, Cleveland Clinic as reference works below high stakes | Medium |
+| Elections | State and county election offices, FEC, EAC, National Archives | | High |
+| Sports | Official league sites (NBA, NFL, MLB, NHL, FIFA, Olympics) | Sports Reference sites, ESPN; major news | |
+| History and general knowledge | National Archives, Library of Congress, Smithsonian, State Dept. historian | Britannica, Wikipedia, National Geographic; major news | |
+| Misc | General stakes rules | | |
+
+"Minimum stakes" means the claim is always held to at least those rules: a government statistic is never treated as trivia. Political offices (White House, members' pages) are never authoritative in any category.
 
 ### Search effort by difficulty
 
@@ -174,13 +227,30 @@ UNVERIFIED always carries a reason code: `OPINION`, `PREDICTION`, `QUESTION`, `A
 
 ## Testing
 
-**Unit tests (`npm test`)** — 49 deterministic tests with mocked LLM and search responses. They test the engine's logic, not real-world accuracy:
+**Unit tests (`npm test`)** — 171 deterministic tests with mocked LLM and search responses. They test the engine's logic, not real-world accuracy:
 
-1. True historical facts · 2. False product claims · 3. Scientific facts · 4. Date-dependent statements (incl. timezone edge cases and "no search was claimed") · 5. Spelling mistakes · 6. Ambiguous statements · 7. Opinions, predictions, questions · 8. Conflicting evidence · 9. No search results · 10. Search API failures (total and partial) · 11. LLM failures (analysis and malformed evaluation output) · 12. Multiple propositions — plus evidence-integrity tests (fabricated quotes, low-quality-only sources, syndicated copies, references to non-existent sources, prompt injection inside sources), provider response parsing for Tavily/Brave/Wikipedia, the Anthropic client's retry and schema-repair loop, caching, and input validation.
+1. True historical facts · 2. False product claims · 3. Scientific facts · 4. Date-dependent statements (incl. timezone edge cases and "no search was claimed") · 5. Spelling mistakes · 6. Ambiguous statements · 7. Opinions (incl. the fact-vs-opinion safety net), predictions, questions · 8. Conflicting evidence · 9. No search results · 10. Search API failures (total and partial) · 11. LLM failures (analysis and malformed evaluation output) · 12. Multiple propositions — plus evidence-integrity tests (fabricated quotes, low-quality-only sources, syndicated copies, references to non-existent sources, prompt injection inside sources), provider response parsing for Tavily/Brave/Wikipedia, the Anthropic client's retry and schema-repair loop, caching, and input validation.
 
-**Live evaluation (`npm run eval:live`)** — runs ~22 independently prepared cases (`tests/live/expected.ts`) through the real APIs and reports **correct**, **incorrect** (the dangerous kind) and **abstentions** separately, plus decided accuracy and coverage. Date cases are generated from the real clock at run time.
+**Live evaluation (`npm run eval:live`)** — runs ~40 independently prepared cases (`tests/live/expected.ts`) through the real APIs and reports **correct**, **incorrect** (the dangerous kind) and **abstentions** separately, plus decided accuracy and coverage. Date cases are generated from the real clock at run time.
 
 ---
+
+## Accounts and sign-in
+
+Veritas can require people to sign in before they verify claims, using an external account service (a FastAPI app that handles registration, email verification codes, login and password resets). It's **off unless configured**:
+
+```bash
+# .env.local
+VERITAS_AUTH_URL=https://fastapi-template-app-entxr.ondigitalocean.app
+VERITAS_AUTH_APP_NAME=veritas      # the app name Veritas is registered under on the service
+VERITAS_REQUIRE_LOGIN=true         # false = sign-in optional
+```
+
+How it works (`src/lib/auth/`):
+- The browser only talks to Veritas (`/api/auth/register`, `/verify-email`, `/login`, `/logout`, `/me`, `/reset`, `/reset/confirm`). Veritas's server calls the account service, so there are no cross-site cookie or CORS issues and the service's address stays server-side.
+- On sign-in, the service's session cookie is kept inside Veritas's own `veritas_session` cookie: httpOnly (page scripts can't read it), SameSite=Lax, Secure in production, 7 days.
+- `/api/verify` checks the session before spending any API credits. A confirmed session is cached for 2 minutes. If the account service is down, fact-checking is refused rather than left open.
+- Passwords are forwarded to the service and never stored or logged. Sign-in routes are rate-limited (10 attempts a minute per address by default).
 
 ## Privacy & security
 
