@@ -190,10 +190,25 @@ export function VeritasApp() {
               <section aria-label="Results" className="space-y-5">
                 {report && (
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm text-muted">
-                      {results.length === 1 ? "1 claim checked" : `${results.length} claims checked`} in{" "}
-                      <span className="tabular-nums text-fg">{(report.durationMs / 1000).toFixed(1)} s</span>
-                    </p>
+                    <div className="min-w-0">
+                      <p className="text-sm text-muted">
+                        {results.length === 1 ? "1 claim checked" : `${results.length} claims checked`} in{" "}
+                        <span className="tabular-nums text-fg">{(report.durationMs / 1000).toFixed(1)} s</span>
+                      </p>
+                      {results.length > 1 && (
+                        <nav aria-label="Jump to claim" className="mt-2 flex flex-wrap gap-1.5">
+                          {results.map((r, i) => (
+                            <a
+                              key={r.claimId}
+                              href={`#${report.id}-${r.claimId}`}
+                              className="rounded-full border border-rule-soft px-2 py-1 text-xs text-muted hover:border-ice/40 hover:text-fg"
+                            >
+                              {i + 1}. {r.verdict.replaceAll("_", " ").toLowerCase()}
+                            </a>
+                          ))}
+                        </nav>
+                      )}
+                    </div>
                     <Button variant="outline" size="sm" onClick={copy}>
                       {copied ? <Check /> : <Copy />}
                       {copied ? "Copied" : "Copy result"}
@@ -220,6 +235,13 @@ export function VeritasApp() {
                   />
                 ))}
               </section>
+            )}
+
+            {state.status === "running" && results.length === 0 && (
+              <div className="flex items-center gap-3 rounded-xl border border-rule-soft bg-ink-2/50 px-4 py-3 text-sm text-muted" aria-live="polite">
+                <span className="size-2 animate-pulse rounded-full bg-ice" aria-hidden />
+                Reading the statement and finding the key claims...
+              </div>
             )}
 
             {state.status === "idle" && !notConfigured && !mustSignIn && (

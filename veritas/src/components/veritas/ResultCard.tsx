@@ -174,6 +174,7 @@ export function ResultCard({
 }) {
   const [showOthers, setShowOthers] = useState(false);
   const [showMethod, setShowMethod] = useState(false);
+  const [showEvidence, setShowEvidence] = useState(false);
   const rating = ratingOf(result);
   const v = RATING_STYLE[rating];
   const isOpinion = result.reasonCode === "OPINION";
@@ -190,7 +191,7 @@ export function ResultCard({
   const categoryLabel = result.domain && result.domain !== "MISC" ? CATEGORIES[result.domain]?.label : undefined;
 
   return (
-    <article className={cn("relative overflow-hidden rounded-2xl border border-rule bg-panel/70", v.glow)} aria-label={`Claim ${index + 1}: ${word}`}>
+  <article id={anchorPrefix} className={cn("relative scroll-mt-24 overflow-hidden rounded-2xl border border-rule bg-panel/70", v.glow)} aria-label={`Claim ${index + 1}: ${word}`}>
       <span className={cn("absolute inset-y-0 left-0 w-1", v.rule)} aria-hidden />
       <div className="p-5 pl-6 sm:p-7 sm:pl-8">
         {total > 1 && (
@@ -309,13 +310,28 @@ export function ResultCard({
         </dl>
 
         {decisive.length > 0 && (
-          <section className="mt-6">
-            <h4 className="mb-3 text-sm font-medium text-fg">Evidence</h4>
-            <div className="grid gap-3 md:grid-cols-2">
-              {decisive.map((s) => (
-                <SourceCard key={s.id} source={s} anchorPrefix={anchorPrefix} />
-              ))}
-            </div>
+          <section className="mt-6 border-t border-rule-soft pt-4">
+            <button
+              type="button"
+              onClick={() => setShowEvidence((x) => !x)}
+              aria-expanded={showEvidence}
+              className="flex w-full items-center justify-between gap-3 text-left"
+            >
+              <span>
+                <span className="block text-sm font-medium text-fg">Evidence</span>
+                <span className="mt-0.5 block text-xs text-muted">
+                  {decisive.length} source{decisive.length === 1 ? "" : "s"} supporting or contradicting this verdict
+                </span>
+              </span>
+              <ChevronDown className={cn("size-4 shrink-0 text-faint transition-transform", showEvidence && "rotate-180")} aria-hidden />
+            </button>
+            {showEvidence && (
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                {decisive.map((s) => (
+                  <SourceCard key={s.id} source={s} anchorPrefix={anchorPrefix} compact />
+                ))}
+              </div>
+            )}
           </section>
         )}
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { VerificationReport } from "@/lib/veritas/types";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,13 @@ export function HistoryPanel({
   onRemove: (id: string) => void;
   onClear: () => void;
 }) {
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return items;
+    return items.filter((report) => report.input.toLowerCase().includes(needle));
+  }, [items, query]);
+
   return (
     <aside aria-label="Recent verifications" className="self-start rounded-2xl border border-rule-soft bg-ink-2/50 p-4 lg:sticky lg:top-6">
       <div className="mb-3 flex items-center justify-between">
@@ -40,8 +48,22 @@ export function HistoryPanel({
       {items.length === 0 ? (
         <p className="text-sm leading-relaxed text-faint">Claims you verify show up here. They&apos;re kept only in this browser.</p>
       ) : (
+        <>
+          {items.length > 4 && (
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Filter recent..."
+              aria-label="Filter recent verifications"
+              className="mb-2 h-8 w-full rounded-lg border border-rule-soft bg-ink px-2.5 text-xs text-fg placeholder:text-faint focus:border-ice/40 focus:outline-none"
+            />
+          )}
+          {filtered.length === 0 ? (
+            <p className="py-3 text-xs text-faint">No matching checks.</p>
+          ) : (
         <ul className="-mx-1 space-y-0.5">
-          {items.map((r) => (
+          {filtered.map((r) => (
             <li key={r.id} className="group relative">
               <button
                 type="button"
@@ -53,7 +75,9 @@ export function HistoryPanel({
               >
                 <span className="flex items-center gap-1.5">
                   {r.claims.map((c) => (
-                    <span key={c.claimId} className={cn("size-2 rounded-full", RATING_STYLE[ratingOf(c)].rule)} title={c.reasonCode === "OPINION" ? "Opinion" : RATING_STYLE[ratingOf(c)].word} />
+                    <span key={c.claimId} className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-medium uppercase", RATING_STYLE[ratingOf(c)].rule)} title={c.reasonCode === "OPINION" ? "Opinion" : RATING_STYLE[ratingOf(c)].word}>
+                      {c.reasonCode === "OPINION" ? "Opinion" : RATING_STYLE[ratingOf(c)].word.replace("_", " ")}
+                    </span>
                   ))}
                   <span className="ml-1 text-[11px] text-faint">{ago(r.verifiedAt)}</span>
                   {r.mode === "DEMO" && <span className="text-[11px] text-unverified">demo</span>}
@@ -71,6 +95,8 @@ export function HistoryPanel({
             </li>
           ))}
         </ul>
+          )}
+        </>
       )}
     </aside>
   );
