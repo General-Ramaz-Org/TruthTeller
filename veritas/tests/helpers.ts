@@ -63,6 +63,7 @@ export interface ClaimSpec {
   attributed_domains?: string[];
   authority_sources?: string[];
   specific_reading?: string | null;
+  premise?: { stakes: string; search_queries: string[]; widely_reported_if_true: boolean } | null;
 }
 
 export function claimsOutput(...specs: ClaimSpec[]) {
@@ -94,6 +95,7 @@ export function claimsOutput(...specs: ClaimSpec[]) {
       ...(s.opinion_markers ? { opinion_markers: s.opinion_markers } : {}),
       ...(s.factual_premise !== undefined ? { factual_premise: s.factual_premise } : {}),
       ...(s.specific_reading !== undefined ? { specific_reading: s.specific_reading } : {}),
+      ...(s.premise !== undefined ? { premise: s.premise } : {}),
     })),
   };
 }

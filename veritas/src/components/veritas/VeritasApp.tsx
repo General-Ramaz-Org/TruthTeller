@@ -207,10 +207,10 @@ export function VeritasApp() {
                     reportId={report?.id ?? "live"}
                     index={i}
                     total={report?.claims.length ?? state.claimPreview.length}
-                    premiseChecked={results.some((p) => p.premiseOf === r.claimId)}
-                    premisePending={
-                      !report && state.claimPreview.some((p) => p.id === `${r.claimId}-fact`) && !results.some((p) => p.premiseOf === r.claimId)
-                    }
+                    premiseChecked={results.some(
+                      (p) => p.premiseOf === r.claimId || (p.claimId !== r.claimId && p.claimId === r.opinion?.premiseCheck?.claimId),
+                    )}
+                    premisePending={!report && Boolean(r.opinion?.factualPremise) && !r.opinion?.premiseCheck}
                     premiseLabel={r.premiseOf ? `claim ${results.findIndex((p) => p.claimId === r.premiseOf) + 1}` : undefined}
                     onCheck={(text) => {
                       setInput(text);

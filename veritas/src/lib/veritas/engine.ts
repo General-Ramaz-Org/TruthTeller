@@ -93,37 +93,56 @@ export async function verifyText(input: unknown, deps: EngineDeps, opts: VerifyO
   emit({ type: "claims", claims: [...preview] });
 
   const checkOpts = { now, timezone, emit, signal: opts.signal, timeBudgetMs: opts.timeBudgetMs };
+
+  // A fact inside an opinion that is also stated as its own claim is checked once:
+  // the opinion is linked to that claim's result instead of checking it again.
+  const ready = new Map<string, { promise: Promise<ClaimResult>; resolve: (r: ClaimResult) => void }>();
+  for (const c of claims) {
+    let resolve!: (r: ClaimResult) => void;
+    const promise = new Promise<ClaimResult>((r) => (resolve = r));
+    ready.set(c.id, { promise, resolve });
+  }
+  const linkTo = new Map<string, string>();
+  for (const c of claims) {
+    const premise = c.opinion?.factualPremise;
+    if (!premise || opts.checkPremises === false) continue;
+    const twin = claims.find((o) => o.id !== c.id && o.category !== "OPINION" && sameFact(o.normalizedClaim, premise));
+    if (twin) linkTo.set(c.id, twin.id);
+  }
+  const linked: Array<Promise<ClaimResult>> = [];
+
   const groups = await mapWithConcurrency(claims, 3, async (c) => {
     const result = await verifyClaim(c, deps, checkOpts);
+    ready.get(c.id)!.resolve(result);
     const premise = result.reasonCode === "OPINION" ? result.opinion?.factualPremise : null;
     if (!premise || opts.checkPremises === false) return [result];
+
+    const twinId = linkTo.get(c.id);
+    if (twinId) {
+      // Don't block a worker slot waiting for the twin; finish() collects this.
+      linked.push(
+        ready.get(twinId)!.promise.then((twinResult) => {
+          const updated = withPremise(result, premise, twinResult, c.id, twinResult.claimId);
+          emit({ type: "claim_result", result: updated });
+          return updated;
+        }),
+      );
+      return [result];
+    }
+
     // The opinion itself gets no verdict, but a fact it rests on is checked automatically.
     preview.push({ id: `${c.id}-fact`, normalizedClaim: premise, category: "FACTUAL" as const });
     emit({ type: "claims", claims: [...preview] });
-    const premiseResult = await checkPremise(premise, c.id, deps, checkOpts);
-    // Always say what happened to the factual part, even when it couldn't be rated.
-    const summary = premiseSummary(premise, premiseResult);
-    const opinionResult: ClaimResult = {
-      ...result,
-      opinion: {
-        ...result.opinion!,
-        premiseCheck: {
-          claimId: premiseResult?.claimId ?? `${c.id}-fact`,
-          rating: premiseResult?.rating ?? "COULD_NOT_CHECK",
-          ratingBasis: premiseResult?.ratingBasis ?? "NONE",
-          reasonCode: premiseResult?.reasonCode ?? "LLM_FAILED",
-          summary,
-        },
-      },
-      explanation: `${result.explanation} ${summary}`,
-    };
+    const premiseResult = await checkPremise(premise, c, deps, checkOpts);
+    const opinionResult = withPremise(result, premise, premiseResult, c.id, `${c.id}-fact`);
     emit({ type: "claim_result", result: opinionResult });
     // A separate card only when the factual part got a verdict worth showing sources for.
     const rated = premiseResult && premiseResult.rating !== "NOT_CHECKABLE" && premiseResult.rating !== "COULD_NOT_CHECK";
     if (rated) emit({ type: "claim_result", result: premiseResult });
     return rated ? [opinionResult, premiseResult] : [opinionResult];
   });
-  return finish(groups.flat());
+  const updates = new Map((await Promise.all(linked)).map((r) => [r.claimId, r]));
+  return finish(groups.flat().map((r) => updates.get(r.claimId) ?? r));
 
   function finish(results: ClaimResult[]): VerificationReport {
     const totalMs = Date.now() - started;
@@ -169,25 +188,79 @@ export function premiseSummary(premise: string, r: ClaimResult | null): string {
  * analyzed fresh (so it gets its own category, stakes and searches) and only
  * checked if it really is a fact; premises of premises are never followed.
  */
+/** The opinion's result, updated with what happened to its factual part. */
+function withPremise(result: ClaimResult, premise: string, premiseResult: ClaimResult | null, opinionId: string, premiseClaimId: string): ClaimResult {
+  const summary = premiseSummary(premise, premiseResult);
+  return {
+    ...result,
+    opinion: {
+      ...result.opinion!,
+      premiseCheck: {
+        claimId: premiseResult?.claimId ?? premiseClaimId,
+        rating: premiseResult?.rating ?? "COULD_NOT_CHECK",
+        ratingBasis: premiseResult?.ratingBasis ?? "NONE",
+        reasonCode: premiseResult?.reasonCode ?? "LLM_FAILED",
+        summary,
+      },
+    },
+    explanation: `${result.explanation} ${summary}`,
+  };
+}
+
+const STOPWORDS = new Set(["the", "a", "an", "of", "in", "on", "its", "it", "is", "was", "were", "are", "to", "and", "that", "this", "by", "for"]);
+const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w && !STOPWORDS.has(w)));
+
+/** True when two sentences state the same fact (same key words, ignoring small words and punctuation). */
+export function sameFact(a: string, b: string): boolean {
+  const A = words(a);
+  const B = words(b);
+  if (!A.size || !B.size) return false;
+  let shared = 0;
+  for (const w of A) if (B.has(w)) shared++;
+  return shared / (A.size + B.size - shared) >= 0.75;
+}
+
+/**
+ * Check the factual premise of an opinion as its own claim. The first analysis
+ * already planned it (stakes, searches), so it goes straight to searching; only
+ * if that plan is missing is the premise analyzed again. Premises of premises
+ * are never followed.
+ */
 async function checkPremise(
   premise: string,
-  opinionId: string,
+  opinion: ParsedClaim,
   deps: EngineDeps,
   o: { now: Date; timezone: string; emit: (e: VerificationEvent) => void; signal?: AbortSignal; timeBudgetMs?: number },
 ): Promise<ClaimResult | null> {
+  const id = `${opinion.id}-fact`;
+  const plan = opinion.opinion?.premisePlan;
   let parsed: ParsedClaim | undefined;
-  try {
-    parsed = (await parseClaims(deps.llm, premise, { now: o.now, timezone: o.timezone, maxClaims: 1, signal: o.signal })).claims[0];
-  } catch {
-    return null;
+  if (plan) {
+    parsed = {
+      ...fallbackClaim(premise),
+      id,
+      category: "FACTUAL",
+      domain: opinion.domain,
+      stakes: plan.stakes,
+      widelyReportedIfTrue: plan.widelyReportedIfTrue,
+      authoritySources: opinion.authoritySources,
+      keyEntities: opinion.keyEntities,
+      searchQueries: plan.searchQueries.length ? plan.searchQueries : [premise],
+    };
+  } else {
+    try {
+      parsed = (await parseClaims(deps.llm, premise, { now: o.now, timezone: o.timezone, maxClaims: 1, signal: o.signal })).claims[0];
+    } catch {
+      return null;
+    }
   }
   if (!parsed) return null;
   // The caller decides whether to show this result, so its own claim_result event is held back.
   const quiet = (e: VerificationEvent) => {
     if (e.type !== "claim_result") o.emit(e);
   };
-  const result = await verifyClaim({ ...parsed, id: `${opinionId}-fact` }, deps, { ...o, emit: quiet });
-  return { ...result, premiseOf: opinionId };
+  const result = await verifyClaim({ ...parsed, id }, deps, { ...o, emit: quiet });
+  return { ...result, premiseOf: opinion.id };
 }
 
 function fallbackClaim(text: string): ParsedClaim {
@@ -321,6 +394,10 @@ export async function verifyClaim(claimArg: ParsedClaim, deps: EngineDeps, ctx: 
       emit({ type: "stage", stage: "SEARCHING", status: "skipped", claimId: claim.id, detail: `Time limit reached, no ${LEVEL_LABEL[next].toLowerCase()}` });
       break;
     }
+    // Answer first, refine after: show what the first check found while the deeper one runs.
+    const early = applyRating({ ...result, checkPath: [...checkPath], providerErrors: [...new Set(errors)], refining: true }, claim);
+    early.timings = { searchMs: totals.searchMs, evaluateMs: totals.evaluateMs, totalMs: Date.now() - t0 };
+    emit({ type: "claim_result", result: early });
     emit({ type: "stage", stage: "SEARCHING", status: "start", claimId: claim.id, detail: `Not enough evidence yet, escalating to a ${LEVEL_LABEL[next].toLowerCase()}` });
     level = next;
   }
@@ -374,19 +451,20 @@ async function runCheck(claim: ParsedClaim, level: CheckLevel, deps: EngineDeps,
     searchCache: deps.searchCache,
     searchCacheTtlMs: deps.config.searchCacheTtlMs,
     now: () => new Date(),
+    graceMs: deps.config.searchGraceMs,
   };
   let retrieval = await retrieveEvidence(deps.providers, { ...baseOpts, plan });
   // Official-only searches found nothing: widen once. Only official pages in the wider results can still decide.
   if (retrieval.records.length === 0 && officialSteps > 0 && retrieval.callsFailed < retrieval.callsAttempted) {
     const wider = await retrieveEvidence(deps.providers, { ...baseOpts, useReference: true, plan: queries.slice(0, 2).map((query) => ({ query, purpose: "general" as const })) });
-    retrieval = { ...wider, ms: retrieval.ms + wider.ms, providerErrors: [...retrieval.providerErrors, ...wider.providerErrors] };
+    retrieval = { ...wider, ms: retrieval.ms + wider.ms, providerErrors: [...retrieval.providerErrors, ...wider.providerErrors], callsSkipped: retrieval.callsSkipped + wider.callsSkipped };
   }
   emit({
     type: "stage",
     stage: "SEARCHING",
     status: "done",
     claimId: claim.id,
-    detail: `${retrieval.records.length} unique source${retrieval.records.length === 1 ? "" : "s"} from ${retrieval.rawResultCount} results${retrieval.callsFailed ? `, ${retrieval.callsFailed} of ${retrieval.callsAttempted} searches failed` : ""}`,
+    detail: `${retrieval.records.length} unique source${retrieval.records.length === 1 ? "" : "s"} from ${retrieval.rawResultCount} results${retrieval.callsFailed ? `, ${retrieval.callsFailed} of ${retrieval.callsAttempted} searches failed` : ""}${retrieval.callsSkipped ? `, didn't wait for ${retrieval.callsSkipped} slow search${retrieval.callsSkipped === 1 ? "" : "es"}` : ""}`,
   });
   const common = {
     claim,

@@ -144,6 +144,8 @@ export interface OpinionInfo {
   markers: string[];
   /** A separate factual premise inside the opinion that could be checked on its own, if there is one. */
   factualPremise: string | null;
+  /** How to check the premise, planned in the first analysis so it needs no second one. */
+  premisePlan?: { stakes: Stakes; searchQueries: string[]; widelyReportedIfTrue: boolean } | null;
   /** The outcome of checking that premise automatically (its full result is listed separately). */
   premiseCheck?: { claimId: string; rating: Rating; ratingBasis: RatingBasis; reasonCode?: ReasonCode; summary: string } | null;
 }
@@ -291,6 +293,8 @@ export interface ClaimResult {
   opinion: OpinionInfo | null;
   /** Set when this result is the factual premise of an opinion, checked automatically: the opinion's claimId. */
   premiseOf?: string;
+  /** True on an early result that is shown while a deeper search is still running; the final result replaces it. */
+  refining?: boolean;
   sources: SourceCitation[];
   stats: {
     sourcesConsidered: number;

@@ -30,7 +30,7 @@ npm run dev                     # http://localhost:3000
 The header shows which sources are configured (green dot = active). If no LLM key is configured, the app tells you instead of pretending to verify.
 
 ```bash
-npm test            # 49 deterministic unit tests (mocked APIs, no keys needed)
+npm test            # 180 deterministic unit tests (mocked APIs, no keys needed)
 npm run eval:live   # live evaluation against real APIs (uses credits)
 npm run typecheck
 ```
@@ -180,20 +180,23 @@ Each claim is sorted into a category, and each category has its own list of auth
 
 "Minimum stakes" means the claim is always held to at least those rules: a government statistic is never treated as trivia. Political offices (White House, members' pages) are never authoritative in any category.
 
-### Search effort by difficulty
+### Speed lanes: each kind of claim is handled its own way
 
-Each claim is also labelled by **how hard the information is to find**. Difficulty decides how much searching happens, never how much proof is required (`src/lib/veritas/checkEffort.ts`):
+Every claim is sorted (fact or opinion, category, stakes, difficulty) and that decides its lane. A lane changes how hard Veritas searches, **never what counts as proof**: if a faster lane doesn't find enough, the result is "Likely" or "Uncertain", never a wrong True/False. Lanes live in `src/lib/veritas/checkEffort.ts`.
 
-| Difficulty | Example | Check | Search effort |
+| Lane | Which claims | How it's handled | Target |
 |---|---|---|---|
-| Easy | "Paris is the capital of France" | Quick | 1 search, fast model (smart model if high stakes) |
-| Standard | "The Civil Rights Act passed in 1964" | Standard | up to 3 searches |
-| Hard | "X border encounters in Texas from 2019 to 2025" | Deep | 4 searches, Tavily advanced depth, more results, longer excerpts |
-| Not public | "My opponent's cousin earns $90,000" | None | Immediate UNVERIFIED (`NOT_PUBLIC`) |
+| Instant | Opinions with nothing factual, questions, predictions, private information, today's date | No search | ≤ 2 s |
+| Common knowledge (Quick) | Easy, low or medium stakes | 1 search, up to 5 sources, fast AI judge | ≤ 3 s |
+| Standard | Ordinary facts: history, science, sports | 2 searches, up to 6 sources, fast AI judge | ≤ 5 s |
+| Official record | High stakes: statistics, law, elections | Official sites only, stronger AI judge | ≤ 8 s |
+| Deep | Hard and important ("X border encounters in Texas 2019–2025") | Advanced search, 4 queries, more and longer sources, stronger AI judge | early answer first |
 
-- **Escalation:** if a check ends without enough evidence, Veritas steps up one level (quick → standard → deep) and searches again. Low-stakes claims never go deep.
-- **Time limit:** escalation only happens within the per-claim budget (`VERITAS_CLAIM_TIME_BUDGET_MS`, default 25 s). Live listening can pass a tighter `timeBudgetMs`.
-- The levels tried are shown on the result card and in `npm run eval:live` output.
+- **Answer first, refine after.** If a check comes back without enough evidence and a deeper one is worth running, the first result is shown immediately, marked *"Early answer… looking deeper"*, and replaced when the deeper check finishes.
+- **No waiting on stragglers.** Searches run in parallel; once one has returned results, Veritas waits at most 1.5 s more for the slower ones (`VERITAS_SEARCH_GRACE_MS`, 0 = wait for all). Searches on the credited source's own site are always awaited, and so are official-site searches until one has results.
+- **Nothing is checked twice.** If the fact inside an opinion is also stated as its own claim ("…because Costa Rica did it in 1948"), it's checked once and both cards point to that result. The fact inside an opinion is planned in the first analysis, so it goes straight to searching without a second AI read.
+- **Escalation** only happens within the per-claim time budget (`VERITAS_CLAIM_TIME_BUDGET_MS`, default 25 s). Low-stakes claims never go deep.
+- **Measuring:** `npm run eval:speed` runs a fixed set of debate statements one at a time and reports time to first answer, first verdict and done, with every AI and search call timed.
 
 UNVERIFIED always carries a reason code: `OPINION`, `PREDICTION`, `QUESTION`, `AMBIGUOUS`, `NOT_A_CLAIM`, `INSUFFICIENT_EVIDENCE`, `CONFLICTING_EVIDENCE`, `NO_RESULTS`, `SEARCH_FAILED`, `LLM_FAILED`.
 
@@ -227,7 +230,7 @@ UNVERIFIED always carries a reason code: `OPINION`, `PREDICTION`, `QUESTION`, `A
 
 ## Testing
 
-**Unit tests (`npm test`)** — 171 deterministic tests with mocked LLM and search responses. They test the engine's logic, not real-world accuracy:
+**Unit tests (`npm test`)** — 180 deterministic tests with mocked LLM and search responses. They test the engine's logic, not real-world accuracy:
 
 1. True historical facts · 2. False product claims · 3. Scientific facts · 4. Date-dependent statements (incl. timezone edge cases and "no search was claimed") · 5. Spelling mistakes · 6. Ambiguous statements · 7. Opinions (incl. the fact-vs-opinion safety net), predictions, questions · 8. Conflicting evidence · 9. No search results · 10. Search API failures (total and partial) · 11. LLM failures (analysis and malformed evaluation output) · 12. Multiple propositions — plus evidence-integrity tests (fabricated quotes, low-quality-only sources, syndicated copies, references to non-existent sources, prompt injection inside sources), provider response parsing for Tavily/Brave/Wikipedia, the Anthropic client's retry and schema-repair loop, caching, and input validation.
 

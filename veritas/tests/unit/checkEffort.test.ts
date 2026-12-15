@@ -26,10 +26,20 @@ describe("where a check starts", () => {
     assert.equal(nextLevel("STANDARD", "HIGH"), "DEEP");
     assert.equal(nextLevel("DEEP", "HIGH"), null);
   });
-  it("uses the fast model only for quick checks of non-high-stakes claims", () => {
+  it("uses the stronger model only for high stakes and deep checks", () => {
     assert.equal(evaluatorTier("QUICK", "LOW"), "fast");
+    assert.equal(evaluatorTier("STANDARD", "LOW"), "fast");
+    assert.equal(evaluatorTier("STANDARD", "MEDIUM"), "fast");
     assert.equal(evaluatorTier("QUICK", "HIGH"), "smart");
-    assert.equal(evaluatorTier("STANDARD", "LOW"), "smart");
+    assert.equal(evaluatorTier("STANDARD", "HIGH"), "smart");
+    assert.equal(evaluatorTier("DEEP", "MEDIUM"), "smart");
+  });
+  it("standard checks read fewer sources than before (speed), deep checks still read the most", () => {
+    const cfg = loadEngineConfig();
+    const s = effortFor("STANDARD", cfg);
+    assert.equal(s.maxQueries, 2);
+    assert.equal(s.maxSources, 6);
+    assert.ok(effortFor("DEEP", cfg).maxSources > s.maxSources);
   });
   it("deep checks search more, and more thoroughly", () => {
     const cfg = loadEngineConfig();
@@ -88,8 +98,15 @@ describe("quick checks", () => {
     assert.deepEqual(r.checkPath, ["QUICK", "STANDARD"]);
     assert.equal(r.verdict, "TRUE");
     assert.ok(events.some((e) => e.type === "stage" && /escalating to a standard check/.test(e.detail ?? "")));
-    // tiers: quick → fast model, standard → smart model
-    assert.deepEqual(llm.calls.filter((c) => c.tool === "record_assessment").map((c) => c.tier), ["fast", "smart"]);
+    // Low stakes: both checks use the fast model.
+    assert.deepEqual(llm.calls.filter((c) => c.tool === "record_assessment").map((c) => c.tier), ["fast", "fast"]);
+    // Answer first, refine after: the quick check's result was shown, marked as refining, before the final one.
+    const shown = events.filter((e) => e.type === "claim_result").map((e) => (e as { result: { refining?: boolean; verdict: string } }).result);
+    assert.equal(shown.length, 2);
+    assert.equal(shown[0].refining, true);
+    assert.equal(shown[0].verdict, "UNVERIFIED");
+    assert.equal(shown[1].refining, undefined);
+    assert.equal(shown[1].verdict, "TRUE");
   });
 });
 

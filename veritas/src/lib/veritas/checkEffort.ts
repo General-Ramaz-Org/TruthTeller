@@ -30,12 +30,13 @@ export function effortFor(level: CheckLevel, cfg: EngineConfig): EffortProfile {
         includeClaimQuery: false,
       };
     case "STANDARD":
+      // Two targeted searches and six sources settle most claims; more mostly adds reading time.
       return {
         level,
-        maxQueries: cfg.maxQueriesPerClaim,
+        maxQueries: Math.min(2, cfg.maxQueriesPerClaim),
         resultsPerQuery: cfg.resultsPerQuery,
-        maxSources: cfg.maxSourcesPerClaim,
-        maxExcerptChars: cfg.maxExcerptChars,
+        maxSources: Math.min(6, cfg.maxSourcesPerClaim),
+        maxExcerptChars: Math.min(1000, cfg.maxExcerptChars),
         searchDepth: "basic",
         includeClaimQuery: false,
       };
@@ -44,8 +45,10 @@ export function effortFor(level: CheckLevel, cfg: EngineConfig): EffortProfile {
         level,
         maxQueries: cfg.maxQueriesPerClaim + 1,
         resultsPerQuery: cfg.resultsPerQuery + 3,
-        maxSources: cfg.maxSourcesPerClaim + 2,
-        maxExcerptChars: cfg.maxExcerptChars * 2,
+        // More candidates are searched, but the AI reads only the best 8 at 1,500 characters:
+        // reading 10 long excerpts was the single slowest step measured (about 11 s).
+        maxSources: Math.min(8, cfg.maxSourcesPerClaim),
+        maxExcerptChars: Math.min(1500, Math.round(cfg.maxExcerptChars * 1.25)),
         searchDepth: "advanced",
         includeClaimQuery: true,
       };
@@ -72,7 +75,23 @@ export function nextLevel(level: CheckLevel, stakes: Stakes): CheckLevel | null 
 /** Rough time a level needs; escalation only happens if this much of the claim's time budget is left. */
 export const LEVEL_MIN_REMAINING_MS: Record<CheckLevel, number> = { QUICK: 3000, STANDARD: 6000, DEEP: 12000 };
 
-/** The evaluator model: the fast one only for quick checks of non-high-stakes claims. */
+/**
+ * The evaluator model. The fast one judges evidence for low and medium stakes
+ * claims (the evidence gate still verifies every quote and applies the same
+ * proof rules); the stronger, slower one is kept for high stakes and deep checks.
+ */
 export function evaluatorTier(level: CheckLevel, stakes: Stakes): "fast" | "smart" {
-  return level === "QUICK" && stakes !== "HIGH" ? "fast" : "smart";
+  return stakes === "HIGH" || level === "DEEP" ? "smart" : "fast";
 }
+
+/**
+ * The lanes, for reference and for the UI. Which lane a claim is in follows
+ * from its category, stakes and difficulty; the time is a target, not a cutoff.
+ */
+export const LANES = {
+  INSTANT: { label: "Instant", targetMs: 2000, what: "Opinions with nothing factual, questions, predictions, private information, today's date" },
+  QUICK: { label: "Common knowledge", targetMs: 3000, what: "Easy, low or medium stakes facts" },
+  STANDARD: { label: "Standard", targetMs: 5000, what: "Ordinary facts: history, science, sports" },
+  OFFICIAL: { label: "Official record", targetMs: 8000, what: "High stakes: statistics, law, elections, checked against official sources" },
+  DEEP: { label: "Deep", targetMs: 12000, what: "Hard, important facts; an early answer is shown while it runs" },
+} as const;

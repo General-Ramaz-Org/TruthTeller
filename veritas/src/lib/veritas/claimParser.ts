@@ -43,14 +43,14 @@ export const extractClaimsTool: ToolSpec = {
               description:
                 "HIGH: statistics, government data, laws and policy, elections, public health, or any politically contested topic — anything a debater would use as evidence. MEDIUM: historical, scientific or geographic facts that matter to an argument. LOW: everyday trivia, sports results, entertainment, obvious common knowledge.",
             },
-            stakes_reason: { type: "string", description: "One short sentence explaining the stakes level." },
+            stakes_reason: { type: "string", description: "Explain the stakes level in at most 15 words." },
             difficulty: {
               type: "string",
               enum: [...DIFFICULTY],
               description:
                 "How hard the information is to find publicly. EASY: widely known, stated on many pages. STANDARD: a specific fact stated on an authoritative page. HARD: a precise number narrowed by place, time period or subgroup, very recent data, a total that has to be added up across years or categories, or anything about an obscure organization, place or event (including ones that may be made up). NOT_PUBLIC: ONLY facts about private individuals (the speaker, their family, friends, classmates, an opponent's personal life) or unpublished internal data. Never use NOT_PUBLIC for a named organization, institution, company, place, event, law or public figure, however obscure: use HARD so it gets searched.",
             },
-            difficulty_reason: { type: "string", description: "One short sentence explaining the difficulty." },
+            difficulty_reason: { type: "string", description: "Explain the difficulty in at most 15 words." },
             widely_reported_if_true: {
               type: "boolean",
               description:
@@ -62,7 +62,7 @@ export const extractClaimsTool: ToolSpec = {
               description:
                 "Your background-knowledge guess about the claim, used ONLY as a clearly labelled last resort if no evidence can be found. It never decides a verdict.",
             },
-            prior_reason: { type: "string", description: "One short sentence explaining the prior leaning." },
+            prior_reason: { type: "string", description: "Explain the prior leaning in at most 15 words." },
             attributed_source: {
               type: ["string", "null"],
               description:
@@ -79,7 +79,7 @@ export const extractClaimsTool: ToolSpec = {
               description:
                 "1-4 non-partisan official sources that would be the authority for this fact, as agency names or domains (e.g. 'U.S. Customs and Border Protection', 'cbp.gov', 'bls.gov', 'supremecourt.gov'). Prefer statistical and scientific agencies, courts and legislative records over political offices. Never news outlets, think tanks or advocacy groups. Empty for trivia.",
             },
-            category_reason: { type: "string", description: "One short sentence explaining the category." },
+            category_reason: { type: "string", description: "Explain the category in at most 15 words." },
             opinion_kind: {
               type: ["string", "null"],
               enum: [...OPINION_KINDS, null],
@@ -95,6 +95,17 @@ export const extractClaimsTool: ToolSpec = {
               type: ["string", "null"],
               description:
                 "Only for OPINION: the fact inside the speaker's own words, so it can be checked. Keep their subject, wording and scope; remove only the evaluative words (should, positively, best, justified…) and replace them with the neutral, measurable thing they assert. Do not swap in a different or more specific fact the speaker didn't state. Example: 'Slavery should never have been abolished because it boosted the economy' -> 'Slavery contributed to the growth of the U.S. economy.' Example: 'Team sports are the best activity because they cut obesity rates' -> 'Team sports reduce obesity rates.' Null when nothing factual is left once the judgment is removed ('Blue is the prettiest color').",
+            },
+            premise: {
+              type: ["object", "null"],
+              description:
+                "Only when factual_premise is set: how to check it, so it needs no second analysis. stakes uses the same rules as the claim's own stakes, applied to the premise. search_queries: 1-2 searches that would find evidence for or against it. widely_reported_if_true: same meaning as for a claim.",
+              properties: {
+                stakes: { type: "string", enum: [...STAKES] },
+                search_queries: { type: "array", items: { type: "string" }, maxItems: 2 },
+                widely_reported_if_true: { type: "boolean" },
+              },
+              required: ["stakes", "search_queries", "widely_reported_if_true"],
             },
             ambiguity_note: {
               type: ["string", "null"],
@@ -157,6 +168,16 @@ const claimValidator = s.object({
   opinion_kind: s.withDefault(s.nullable(s.enumOf(OPINION_KINDS)), null),
   opinion_markers: s.withDefault(s.array(s.string({ max: 120 }), { max: 6 }), []),
   factual_premise: s.withDefault(s.nullable(s.string({ max: 300 })), null),
+  premise: s.withDefault(
+    s.nullable(
+      s.object({
+        stakes: s.withDefault(s.enumOf(STAKES), "MEDIUM"),
+        search_queries: s.withDefault(s.array(s.string({ max: 200 }), { max: 2 }), []),
+        widely_reported_if_true: s.withDefault(s.boolean(), false),
+      }),
+    ),
+    null,
+  ),
   ambiguity_note: s.nullable(s.string({ max: 400 })),
   specific_reading: s.withDefault(s.nullable(s.string({ max: 300 })), null),
   time_sensitivity: s.withDefault(s.enumOf(TIME), "NONE"),
@@ -260,7 +281,19 @@ export async function parseClaims(
     categoryReason: c.category_reason,
     opinion:
       c.category === "OPINION"
-        ? { kind: (c.opinion_kind ?? "VALUE_JUDGMENT") as OpinionKind, markers: c.opinion_markers, factualPremise: c.factual_premise?.trim() || null }
+        ? {
+            kind: (c.opinion_kind ?? "VALUE_JUDGMENT") as OpinionKind,
+            markers: c.opinion_markers,
+            factualPremise: c.factual_premise?.trim() || null,
+            premisePlan:
+              c.factual_premise?.trim() && c.premise
+                ? {
+                    stakes: effectiveStakes(c.premise.stakes as Stakes, c.domain as ClaimDomain),
+                    searchQueries: c.premise.search_queries.map((q) => q.trim()).filter(Boolean),
+                    widelyReportedIfTrue: c.premise.widely_reported_if_true,
+                  }
+                : null,
+          }
         : null,
     ambiguityNote: c.ambiguity_note,
     specificReading: c.category === "AMBIGUOUS" ? c.specific_reading?.trim() || null : null,

@@ -229,6 +229,12 @@ export function ResultCard({
 
         <blockquote className="mt-5 font-serif text-2xl leading-snug text-fg italic sm:text-[26px]">“{result.normalizedClaim}”</blockquote>
         {showOriginal && <p className="mt-1.5 text-sm text-faint">You wrote: “{result.originalClaim}”</p>}
+        {result.refining && (
+          <p role="status" className="mt-3 inline-flex items-center gap-2 rounded-lg border border-ice/25 bg-ice/[0.06] px-3 py-1.5 text-sm text-fg/90">
+            <Loader2 className="size-3.5 animate-spin text-ice" aria-hidden />
+            Early answer. The first search wasn&apos;t conclusive, so Veritas is looking deeper…
+          </p>
+        )}
 
         {checkable && result.sourcePolicy && result.sources[0]?.provider !== "clock" && (
           <p className="mt-3 flex items-start gap-2 text-sm text-muted">

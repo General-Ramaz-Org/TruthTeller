@@ -18,6 +18,8 @@ export interface RetrievalResult {
   providerErrors: string[];
   callsAttempted: number;
   callsFailed: number;
+  /** Searches still running when Veritas stopped waiting for them (see graceMs). Not failures. */
+  callsSkipped: number;
   rawResultCount: number;
   ms: number;
 }
@@ -41,6 +43,13 @@ export interface RetrievalOptions {
   searchCache?: TTLCache<RawSearchResult[]>;
   searchCacheTtlMs?: number;
   now?: () => Date;
+  /**
+   * Once a search has returned results, how much longer to wait for slower ones
+   * before going ahead without them. Credited-source searches are always awaited,
+   * and so are official-site searches until at least one has returned results.
+   * Undefined or 0: wait for every search.
+   */
+  graceMs?: number;
 }
 
 interface Task {
@@ -63,14 +72,17 @@ export async function retrieveEvidence(providers: SearchProvider[], opts: Retrie
     else if (p.role === "factcheck") tasks.push({ provider: p, step: { query: opts.primaryQuery, purpose: "general" } });
   }
 
-  const settled = await Promise.allSettled(tasks.map((t) => runTask(t, opts)));
+  const settled = await settleWithGrace(tasks, opts);
 
   const providerErrors: string[] = [];
   const used = new Set<ProviderName>();
   const raw: RawSearchResult[] = [];
   let failed = 0;
+  let skipped = 0;
   settled.forEach((s, i) => {
-    if (s.status === "fulfilled") {
+    if (!s) {
+      skipped++;
+    } else if (s.status === "fulfilled") {
       used.add(tasks[i].provider.name);
       raw.push(...s.value);
     } else {
@@ -122,9 +134,65 @@ export async function retrieveEvidence(providers: SearchProvider[], opts: Retrie
     providerErrors,
     callsAttempted: tasks.length,
     callsFailed: failed,
+    callsSkipped: skipped,
     rawResultCount: raw.length,
     ms: Date.now() - started,
   };
+}
+
+/**
+ * Run every search, but don't let one slow search hold up the rest: once any
+ * search has returned results, wait at most graceMs more. A search still
+ * running then is left out (undefined). Credited-source searches are always
+ * awaited, and so are official-site searches until one of them has results,
+ * because those decide what may count as proof.
+ */
+async function settleWithGrace(tasks: Task[], opts: RetrievalOptions): Promise<Array<PromiseSettledResult<RawSearchResult[]> | undefined>> {
+  const promises = tasks.map((t) => runTask(t, opts));
+  const grace = opts.graceMs ?? 0;
+  if (grace <= 0 || tasks.length <= 1) return Promise.allSettled(promises);
+
+  const out: Array<PromiseSettledResult<RawSearchResult[]> | undefined> = new Array(tasks.length).fill(undefined);
+  let pending = tasks.length;
+  let firstResultsAt: number | null = null;
+  let officialHasResults = false;
+  return new Promise((resolve) => {
+    let finished = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (timer) clearTimeout(timer);
+      resolve(out);
+    };
+    const check = () => {
+      if (pending === 0) return finish();
+      if (firstResultsAt === null || Date.now() - firstResultsAt < grace) return;
+      const mustWait = tasks.some((t, i) => out[i] === undefined && (t.step.purpose === "attribution" || (t.step.purpose === "official" && !officialHasResults)));
+      if (!mustWait) finish();
+    };
+    promises.forEach((p, i) =>
+      p.then(
+        (value) => {
+          out[i] = { status: "fulfilled", value };
+          pending--;
+          if (value.length > 0) {
+            if (tasks[i].step.purpose === "official") officialHasResults = true;
+            if (firstResultsAt === null) {
+              firstResultsAt = Date.now();
+              timer = setTimeout(check, grace);
+            }
+          }
+          check();
+        },
+        (reason) => {
+          out[i] = { status: "rejected", reason };
+          pending--;
+          check();
+        },
+      ),
+    );
+  });
 }
 
 async function runTask({ provider, step }: Task, opts: RetrievalOptions): Promise<RawSearchResult[]> {
