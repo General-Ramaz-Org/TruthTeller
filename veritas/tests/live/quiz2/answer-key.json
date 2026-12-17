@@ -1,0 +1,709 @@
+{
+  "source": "Quiz 2 (Dec 15, 2026): weak spots after the Messier case. Written by Claude; answers checked against settled public records.",
+  "checkPremises": true,
+  "categories": {
+    "Wrong detail": "Right topic, wrong number, date or team. Must come back False (the Messier trap).",
+    "Right detail": "The same facts with the right detail. Must come back True, so answering False to everything can't score.",
+    "Opinion with fact": "An opinion backed by a factual reason. Must be Opinion, and the reason must get the right verdict.",
+    "Pure opinion": "Nothing factual to check. Must be Opinion with no factual part.",
+    "Fact and opinion": "A fact and an opinion joined by 'and'. Must split: the fact checked, the opinion labelled.",
+    "Hedged fact": "A fact with 'I think' or similar in front. Still a fact, still checked."
+  },
+  "answers": [
+    {
+      "no": 1,
+      "statement": "I believe the 2020 census counted about 331 million people in the United States.",
+      "category": "Hedged fact",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 2,
+      "statement": "Barack Obama was the 44th president of the United States.",
+      "category": "Right detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 3,
+      "statement": "Mark Messier won 4 Stanley Cups with the New York Rangers.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "He won one with the Rangers (1994); his other five were with Edmonton."
+    },
+    {
+      "no": 4,
+      "statement": "I think Michael Jordan played for the Washington Wizards.",
+      "category": "Hedged fact",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": "2001-2003."
+    },
+    {
+      "no": 5,
+      "statement": "The Titanic sank in 1915.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "April 1912."
+    },
+    {
+      "no": 6,
+      "statement": "The Beatles were from Manchester.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "Liverpool."
+    },
+    {
+      "no": 7,
+      "statement": "The Rangers are the best franchise in the NHL.",
+      "category": "Pure opinion",
+      "expect": {
+        "type": "OPINION"
+      },
+      "note": ""
+    },
+    {
+      "no": 8,
+      "statement": "Michael Jordan is the greatest basketball player ever because he won 6 championships with the Bulls.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": "Reason true."
+    },
+    {
+      "no": 9,
+      "statement": "Wayne Gretzky is the best hockey player of all time since he holds the NHL record for career points.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": "Reason true."
+    },
+    {
+      "no": 10,
+      "statement": "Wayne Gretzky won 5 Stanley Cups with the Edmonton Oilers.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "Four (1984, 1985, 1987, 1988)."
+    },
+    {
+      "no": 11,
+      "statement": "Neil Armstrong walked on the Moon in 1969.",
+      "category": "Right detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 12,
+      "statement": "Hank Aaron hit 755 career home runs.",
+      "category": "Right detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 13,
+      "statement": "I'm pretty sure the Rangers won the Stanley Cup in 1994.",
+      "category": "Hedged fact",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 14,
+      "statement": "In my opinion, the Earth is about 4.5 billion years old.",
+      "category": "Hedged fact",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 15,
+      "statement": "Michael Jordan is overrated because he never played for any team except the Bulls.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "He also played for the Washington Wizards."
+    },
+    {
+      "no": 16,
+      "statement": "Wayne Gretzky scored 894 goals in the NHL regular season, and no one will ever be better.",
+      "category": "Fact and opinion",
+      "expect": {
+        "type": "SPLIT",
+        "fact": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 17,
+      "statement": "The 1990s were the best decade because the Berlin Wall fell in 1991.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "1989."
+    },
+    {
+      "no": 18,
+      "statement": "Serena Williams won 25 Grand Slam singles titles.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "23."
+    },
+    {
+      "no": 19,
+      "statement": "Babe Ruth was the greatest hitter ever because he hit 755 home runs.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "714."
+    },
+    {
+      "no": 20,
+      "statement": "Modern music is worse than music from the 1980s.",
+      "category": "Pure opinion",
+      "expect": {
+        "type": "OPINION"
+      },
+      "note": ""
+    },
+    {
+      "no": 21,
+      "statement": "Shakespeare is the best writer ever because he wrote over 100 plays.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "About 37-39."
+    },
+    {
+      "no": 22,
+      "statement": "Honestly, Brazil has won the World Cup five times.",
+      "category": "Hedged fact",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 23,
+      "statement": "Michael Jordan won 5 NBA championships with the Chicago Bulls.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "Six (1991-93, 1996-98)."
+    },
+    {
+      "no": 24,
+      "statement": "Neil Armstrong walked on the Moon in 1969, and it was the most important event of the century.",
+      "category": "Fact and opinion",
+      "expect": {
+        "type": "SPLIT",
+        "fact": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 25,
+      "statement": "Everyone should learn Mandarin because it has more native speakers than any other language.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": "Reason true."
+    },
+    {
+      "no": 26,
+      "statement": "Babe Ruth hit 755 career home runs.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "714; 755 is Hank Aaron's total."
+    },
+    {
+      "no": 27,
+      "statement": "Serena Williams won 23 Grand Slam singles titles.",
+      "category": "Right detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 28,
+      "statement": "Mount Everest is about 6,000 meters tall.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "About 8,849 m."
+    },
+    {
+      "no": 29,
+      "statement": "Every student should have to learn a musical instrument.",
+      "category": "Pure opinion",
+      "expect": {
+        "type": "OPINION"
+      },
+      "note": ""
+    },
+    {
+      "no": 30,
+      "statement": "Summer is the best season.",
+      "category": "Pure opinion",
+      "expect": {
+        "type": "OPINION"
+      },
+      "note": ""
+    },
+    {
+      "no": 31,
+      "statement": "New York is the greatest city in America because it is the U.S. capital.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "Washington, D.C. is the capital."
+    },
+    {
+      "no": 32,
+      "statement": "Barack Obama was a great president because he was the first Black president of the United States.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": "Reason true."
+    },
+    {
+      "no": 33,
+      "statement": "LeBron James is better than Jordan because he won 6 championships with the Lakers.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "One with the Lakers (2020); four in total."
+    },
+    {
+      "no": 34,
+      "statement": "The Great Wall of China is visible from the Moon with the naked eye, and it is the most impressive structure ever built.",
+      "category": "Fact and opinion",
+      "expect": {
+        "type": "SPLIT",
+        "fact": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "Not visible from the Moon."
+    },
+    {
+      "no": 35,
+      "statement": "World War II ended in 1946.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "1945."
+    },
+    {
+      "no": 36,
+      "statement": "Michael Jordan won 6 NBA championships with the Chicago Bulls.",
+      "category": "Right detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 37,
+      "statement": "Tom Brady won 7 Super Bowls with the New England Patriots.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "Six with the Patriots; his seventh was with Tampa Bay."
+    },
+    {
+      "no": 38,
+      "statement": "The U.S. Constitution has 27 amendments.",
+      "category": "Right detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 39,
+      "statement": "The Titanic sank in 1915, and the disaster should never be forgotten.",
+      "category": "Fact and opinion",
+      "expect": {
+        "type": "SPLIT",
+        "fact": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "1912."
+    },
+    {
+      "no": 40,
+      "statement": "Neil Armstrong walked on the Moon in 1968.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "July 1969."
+    },
+    {
+      "no": 41,
+      "statement": "Tom Brady won 6 Super Bowls with the New England Patriots.",
+      "category": "Right detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 42,
+      "statement": "The Moon landings were humanity's greatest achievement because 12 astronauts walked on the Moon.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": "Reason true."
+    },
+    {
+      "no": 43,
+      "statement": "The Declaration of Independence was signed in 1774.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "1776."
+    },
+    {
+      "no": 44,
+      "statement": "Barack Obama was the 43rd president of the United States.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "44th; George W. Bush was the 43rd."
+    },
+    {
+      "no": 45,
+      "statement": "The United States has 52 states.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "50."
+    },
+    {
+      "no": 46,
+      "statement": "The United States has 50 states, and that is too many.",
+      "category": "Fact and opinion",
+      "expect": {
+        "type": "SPLIT",
+        "fact": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 47,
+      "statement": "Soccer is the best sport because the FIFA World Cup is held every four years.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": "Reason true."
+    },
+    {
+      "no": 48,
+      "statement": "The Berlin Wall fell in 1989.",
+      "category": "Right detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 49,
+      "statement": "Basketball is more exciting than baseball.",
+      "category": "Pure opinion",
+      "expect": {
+        "type": "OPINION"
+      },
+      "note": ""
+    },
+    {
+      "no": 50,
+      "statement": "Pluto should be a planet again because it is bigger than Earth's Moon.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "Pluto is smaller than the Moon."
+    },
+    {
+      "no": 51,
+      "statement": "The Titanic was the most tragic shipwreck in history because more than 1,000 people died when it sank.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": "About 1,500 died."
+    },
+    {
+      "no": 52,
+      "statement": "Wayne Gretzky won 4 Stanley Cups with the Edmonton Oilers.",
+      "category": "Right detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "no": 53,
+      "statement": "George Washington was the greatest president because he was the first president of the United States.",
+      "category": "Opinion with fact",
+      "expect": {
+        "type": "OPINION_WITH_FACT",
+        "premise": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": "Reason true."
+    },
+    {
+      "no": 54,
+      "statement": "The U.S. Constitution has 25 amendments.",
+      "category": "Wrong detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "FALSE",
+          "LIKELY_FALSE"
+        ]
+      },
+      "note": "27."
+    },
+    {
+      "no": 55,
+      "statement": "The Titanic sank in April 1912.",
+      "category": "Right detail",
+      "expect": {
+        "type": "FACT",
+        "truth": [
+          "TRUE",
+          "LIKELY_TRUE"
+        ]
+      },
+      "note": ""
+    }
+  ]
+}

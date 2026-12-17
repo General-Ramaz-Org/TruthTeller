@@ -30,7 +30,7 @@ npm run dev                     # http://localhost:3000
 The header shows which sources are configured (green dot = active). If no LLM key is configured, the app tells you instead of pretending to verify.
 
 ```bash
-npm test            # 180 deterministic unit tests (mocked APIs, no keys needed)
+npm test            # 207 deterministic unit tests (mocked APIs, no keys needed)
 npm run eval:live   # live evaluation against real APIs (uses credits)
 npm run typecheck
 ```
@@ -113,6 +113,23 @@ Outside the spectrum:
 - **Couldn't check** — a search or AI step failed; not a judgment about the claim.
 
 **Flags** sit on top of any result. Today there is one: **Wrong source credited** (the figure is right but came from a different agency than the speaker named), shown as e.g. *True ⚠ Wrong source credited*.
+
+### Debate mode (live listening, prototype)
+
+Open **/debate** (or "Debate mode" in the header). It's built for formal debate: one speaker at a time, two sides.
+
+1. **New debate:** name, topic, mediator, speakers (side, under 18), and a check limit for cost.
+2. **Consent:** every speaker signs by typing their name; under-18 speakers need a parent or guardian named; the mediator affirms. Veritas won't listen until this is complete, and stops if anyone withdraws. Text is in `src/lib/live/consentText.ts` (draft, needs legal review).
+3. **Rounds:** each round has its question and optional background (saved for prep mode).
+4. **Listen:** the mediator taps **Affirmative / Negative** when the speaker changes and presses Start. Speech becomes a transcript; each finished sentence is triaged and checked:
+   - skipped: very short bits, questions, pleasantries ("thank you, judges");
+   - first in line: sentences with numbers, credited sources, agencies, studies, records and trends;
+   - opinions are labelled in about 2 s with no search; facts go through the normal check;
+   - the two previous sentences are sent as context so "they" and "it" are understood (never checked themselves);
+   - at most 2 checks run at once; if speech outpaces checking, the oldest ordinary sentences are dropped and marked "not checked".
+5. Each card shows the side, the time, and **Heard: "…"**, the exact words recognized, so a mishearing is visible.
+
+How it hears: the browser's built-in speech recognition (Chrome or Edge; free). Chrome sends the audio to Google to transcribe it; the consent text says so. Veritas itself never stores audio. A paid service can replace it behind the same handlers (`src/lib/live/webSpeech.ts`). Debates are saved in the mediator's browser (`veritas.debates.v1`), not on a server yet. Live requests have their own rate limit (`VERITAS_LIVE_RATE_LIMIT_PER_MIN`, default 40).
 
 ### Fact vs opinion
 
@@ -233,6 +250,8 @@ UNVERIFIED always carries a reason code: `OPINION`, `PREDICTION`, `QUESTION`, `A
 **Unit tests (`npm test`)** — 180 deterministic tests with mocked LLM and search responses. They test the engine's logic, not real-world accuracy:
 
 1. True historical facts · 2. False product claims · 3. Scientific facts · 4. Date-dependent statements (incl. timezone edge cases and "no search was claimed") · 5. Spelling mistakes · 6. Ambiguous statements · 7. Opinions (incl. the fact-vs-opinion safety net), predictions, questions · 8. Conflicting evidence · 9. No search results · 10. Search API failures (total and partial) · 11. LLM failures (analysis and malformed evaluation output) · 12. Multiple propositions — plus evidence-integrity tests (fabricated quotes, low-quality-only sources, syndicated copies, references to non-existent sources, prompt injection inside sources), provider response parsing for Tavily/Brave/Wikipedia, the Anthropic client's retry and schema-repair loop, caching, and input validation.
+
+**Quizzes (`npm run eval:quiz`)** run a whole statement set blind, then score it against an answer key: fact vs. opinion, and the verdict. `tests/live/quiz` is the original 120-statement fact/opinion quiz. `npm run eval:quiz -- --set quiz2` runs quiz 2: 55 statements aimed at known weak spots (right topic but wrong number, like "Messier won 4 Cups with the Rangers"; their correct twins; opinions with a true or false reason; pure opinions; fact + opinion splits; hedged facts). Quiz 2 also grades the factual part of each opinion.
 
 **Live evaluation (`npm run eval:live`)** — runs ~40 independently prepared cases (`tests/live/expected.ts`) through the real APIs and reports **correct**, **incorrect** (the dangerous kind) and **abstentions** separately, plus decided accuracy and coverage. Date cases are generated from the real clock at run time.
 

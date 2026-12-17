@@ -73,6 +73,9 @@ export function liveCases(now: Date, timezone: string): LiveCase[] {
     { input: "LeBron James is the NBA's all-time leading scorer.", expect: ["TRUE", "LIKELY_TRUE"], note: "measurable superlative" },
     { input: "The CDC recommends that everyone 6 months and older get a flu vaccine every year.", expect: ["TRUE", "LIKELY_TRUE"], note: "reported recommendation is a fact" },
     { input: "Congress passed the Inflation Reduction Act just to help corporations.", expect: "NOT_CHECKABLE", reason: ["OPINION"], note: "motive" },
+    // Regression (Dec 15): the reason inside an opinion was replaced by a softened judgment, and the real fact came back Likely true
+    { input: "Mark Messier won 4 Stanley Cups with the New York Rangers.", expect: ["FALSE", "LIKELY_FALSE"], note: "one Cup with the Rangers (1994); the other five were with Edmonton" },
+    { input: "Mark Messier won 6 Stanley Cups in his career.", expect: ["TRUE", "LIKELY_TRUE"], note: "five with Edmonton, one with the Rangers" },
     // Insufficient evidence (invented)
     { input: "The Kelvarro Institute of Lunar Botany was founded in 1987 in Ohio.", expect: ["UNCERTAIN", "LIKELY_FALSE"] },
   ];

@@ -23,7 +23,7 @@ import {
   type VerificationReport,
   VeritasError,
 } from "./types";
-import { applyEvidenceGate, assessEvidence, evaluateAttribution } from "./verdictEngine";
+import { applyEvidenceGate, assessEvidence, evaluateAttribution, isSelfContradictory, neutralize } from "./verdictEngine";
 import { errorMessage, fnv1a, mapWithConcurrency, randomId } from "./util";
 
 export interface EngineDeps {
@@ -44,6 +44,8 @@ export interface VerifyOptions {
   timeBudgetMs?: number;
   /** Automatically check the factual premise of an opinion (default true). */
   checkPremises?: boolean;
+  /** Live listening: the sentences said just before this one, used only to resolve "they", "it", etc. */
+  context?: string;
 }
 
 export function validateInput(raw: unknown, maxChars: number): string {
@@ -69,7 +71,7 @@ export async function verifyText(input: unknown, deps: EngineDeps, opts: VerifyO
   let claims: ParsedClaim[];
   let parseMs = 0;
   try {
-    const parsed = await parseClaims(deps.llm, text, { now, timezone, maxClaims: deps.config.maxClaimsPerInput, signal: opts.signal });
+    const parsed = await parseClaims(deps.llm, text, { now, timezone, maxClaims: deps.config.maxClaimsPerInput, signal: opts.signal, context: opts.context });
     claims = parsed.claims;
     parseMs = parsed.ms;
   } catch (err) {
@@ -484,14 +486,44 @@ async function runCheck(claim: ParsedClaim, level: CheckLevel, deps: EngineDeps,
 
   emit({ type: "stage", stage: "EVALUATING", status: "start", claimId: claim.id, detail: `Comparing ${retrieval.records.length} sources against the claim` });
   try {
-    const { assessment, ms } = await assessEvidence(deps.llm, claim.normalizedClaim, retrieval.records, {
-      currentDate: localParts(now, timezone).long,
-      attributedSource: claim.attributedSource,
-      tier: evaluatorTier(level, claim.stakes),
-      signal: ctx.signal,
-    });
+    const evalOpts = { currentDate: localParts(now, timezone).long, attributedSource: claim.attributedSource, signal: ctx.signal };
+    const tier = evaluatorTier(level, claim.stakes);
+    let { assessment, ms } = await assessEvidence(deps.llm, claim.normalizedClaim, retrieval.records, { ...evalOpts, tier });
+    let gate = applyEvidenceGate(retrieval.records, assessment, policy);
+
+    // When does a reading need a second look from the stronger model?
+    //  - it disagrees with itself (explains the claim is false but tags every source as supporting);
+    //  - the faster model says the claim is false: calling a speaker wrong is the costliest
+    //    mistake in a debate, so a False is never final on the faster model alone;
+    //  - the faster model's verdict clashes with its own source tags ("sources disagree"
+    //    while its verdict says True or False).
+    const secondLook = isSelfContradictory(assessment)
+      ? "The first reading disagreed with itself; re-checking with the stronger model"
+      : tier === "fast" && (assessment.verdict === "FALSE" || assessment.leaning === "LIKELY_FALSE" || gate.verdict === "FALSE")
+        ? "Confirming a False verdict with the stronger model"
+        : tier === "fast" && gate.reasonCode === "CONFLICTING_EVIDENCE" && assessment.verdict !== "UNVERIFIED"
+          ? "The sources looked split; re-checking with the stronger model"
+          : null;
+    if (secondLook) {
+      // Answer first, refine after: show what the first reading found while the stronger model checks it.
+      if (!isSelfContradictory(assessment)) {
+        const early = fromGate({
+          ...common,
+          gate,
+          attribution: evaluateAttribution(claim.attributedSource, attributionDomains, gate),
+          modelProposed: assessment.verdict as Verdict,
+          leaning: { leaning: assessment.leaning as Leaning, reason: assessment.leaning_reason },
+        });
+        early.timings = { ...common.timings, evaluateMs: ms, totalMs: 0 };
+        emit({ type: "claim_result", result: applyRating({ ...early, refining: true }, claim) });
+      }
+      emit({ type: "stage", stage: "EVALUATING", status: "start", claimId: claim.id, detail: secondLook });
+      const second = await assessEvidence(deps.llm, claim.normalizedClaim, retrieval.records, { ...evalOpts, tier: "smart" });
+      ms += second.ms;
+      assessment = isSelfContradictory(second.assessment) ? neutralize(second.assessment) : second.assessment;
+      gate = applyEvidenceGate(retrieval.records, assessment, policy);
+    }
     common.timings.evaluateMs = ms;
-    const gate = applyEvidenceGate(retrieval.records, assessment, policy);
     const attribution = evaluateAttribution(claim.attributedSource, attributionDomains, gate);
     emit({
       type: "stage",

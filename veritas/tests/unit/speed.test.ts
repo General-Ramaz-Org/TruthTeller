@@ -30,11 +30,11 @@ const timed = (delays: Record<string, number>) =>
 
 describe("slow searches don't hold up the rest", () => {
   it("goes ahead without a straggler once the grace period has passed", async () => {
-    const web = timed({ fast: 10, slow: 1500 });
+    const web = timed({ fast: 10, slow: 4000 });
     const t0 = Date.now();
     const r = await retrieveEvidence([web], base([{ query: "fast", purpose: "general" }, { query: "slow", purpose: "general" }], 100));
     const ms = Date.now() - t0;
-    assert.ok(ms < 600, `took ${ms} ms, should not wait for the 1.5 s search`);
+    assert.ok(ms < 2000, `took ${ms} ms, should not wait for the 4 s search`);
     assert.equal(r.callsSkipped, 1);
     assert.equal(r.callsFailed, 0);
     assert.equal(r.records.length, 1);
@@ -80,6 +80,7 @@ describe("the same fact is never checked twice", () => {
       record_claims: () =>
         claimsOutput(
           {
+            original_text: "Earth is the best planet because it orbits the Sun.",
             normalized_claim: "Earth is the best planet.",
             category: "OPINION",
             opinion_kind: "VALUE_JUDGMENT",

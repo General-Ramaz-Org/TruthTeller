@@ -86,6 +86,8 @@ export function buildVerdictPrompt(
     "- A source asserting something is not automatically proof: weigh source tier, specificity and whether sources agree. Several pages repeating one source are not independent confirmation.",
     "- Watch for subtle mismatches: component supplier vs. brand owner, approximate vs. exact numbers, outdated information, different time periods, partial truths.",
     "- Caveats are not contradictions. A source that agrees with the core fact but adds nuance (natural variation between people, rare exceptions, 'the count depends on how you define it') SUPPORTS the claim, especially when the claim is itself hedged ('typically', 'usually', 'about', 'on average', 'most'). Mark CONTRADICTS only when the source says the asserted fact is wrong. Example: 'adults typically have 206 bones' is supported by 'the textbook count is 206, though individuals vary'.",
+    "- Judge each source against the EXACT claim, including its numbers, counts, dates and who did what. A source that confirms the topic but shows a detail of the claim is wrong CONTRADICTS it. Example: claim 'Messier won 4 Stanley Cups with the Rangers'; source 'Messier led the Rangers to the 1994 Cup', with other sources showing it was the Rangers' only Cup in his time there -> CONTRADICTS, not SUPPORTS. Confirming related facts is not support.",
+    "- Your stances, verdict, leaning and explanation must agree. If your explanation says the claim is wrong, the sources showing that are CONTRADICTS.",
     "- A claim is FALSE when reliable evidence shows the asserted fact is wrong (e.g. evidence that leap years occur every four years contradicts 'there is a leap year every year').",
     "- Quotes must be copied verbatim from the evidence item you cite.",
     "- If the speaker credited a source, judge the factual content itself. Who published the supporting evidence is checked separately, so say in the explanation which organization the evidence comes from.",
@@ -124,6 +126,35 @@ export async function assessEvidence(
 }
 
 /** Is `quote` really present in `excerpt`? Allows "..." to join verbatim fragments. */
+/**
+ * Does the assessment disagree with itself? True when the verdict or leaning
+ * says one thing but every source that took a side says the opposite, e.g. an
+ * explanation that works out the claim is false while all sources are marked
+ * SUPPORTS. A result built on that would contradict its own explanation.
+ */
+export function isSelfContradictory(a: Assessment): boolean {
+  const supports = a.assessments.filter((x) => x.stance === "SUPPORTS").length;
+  const contradicts = a.assessments.filter((x) => x.stance === "CONTRADICTS").length;
+  const saysFalse = a.verdict === "FALSE" || (a.verdict === "UNVERIFIED" && a.leaning === "LIKELY_FALSE");
+  const saysTrue = a.verdict === "TRUE" || (a.verdict === "UNVERIFIED" && a.leaning === "LIKELY_TRUE");
+  return (saysFalse && supports > 0 && contradicts === 0) || (saysTrue && contradicts > 0 && supports === 0);
+}
+
+/**
+ * Last resort when even a second reading disagrees with itself: keep nothing
+ * that could tip the result either way. No source counts, no leaning.
+ */
+export function neutralize(a: Assessment): Assessment {
+  return {
+    ...a,
+    assessments: a.assessments.map((x) => (x.stance === "SUPPORTS" || x.stance === "CONTRADICTS" ? { ...x, stance: "INSUFFICIENT" as const, quote: null } : x)),
+    verdict: "UNVERIFIED",
+    leaning: "UNCERTAIN",
+    leaning_reason: "",
+    explanation: `${a.explanation} However, Veritas's reading of these sources disagreed with itself, so it isn't leaning either way.`,
+  };
+}
+
 export function quoteAppearsIn(quote: string | null, excerpt: string): boolean {
   if (!quote) return false;
   const hay = normalizeForMatch(excerpt);

@@ -10,3 +10,4 @@ next-env.d.ts
 tests/live/last-run.txt
 tests/live/quiz/results-*
 tests/live/speed/results-*
+tests/live/*/results-*

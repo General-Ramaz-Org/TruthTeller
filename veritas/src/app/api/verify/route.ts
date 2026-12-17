@@ -10,6 +10,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const RATE_LIMIT = Number(process.env.VERITAS_RATE_LIMIT_PER_MIN) || 12;
+/** Live listening sends one request per spoken sentence, so it gets its own, higher limit. */
+const LIVE_RATE_LIMIT = Number(process.env.VERITAS_LIVE_RATE_LIMIT_PER_MIN) || 40;
 
 function clientKey(req: Request): string {
   return (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
@@ -20,7 +22,9 @@ function json(body: unknown, status: number, extra: Record<string, string> = {})
 }
 
 /**
- * POST /api/verify  { input: string, timezone?: string }
+ * POST /api/verify  { input: string, timezone?: string, context?: string, live?: boolean }
+ * context: earlier sentences (live listening) used only to resolve pronouns.
+ * live: one request per spoken sentence, rate-limited separately.
  * Streams newline-delimited JSON VerificationEvents. Stage events are emitted
  * by the engine only as each step actually runs, so the UI's progress is real.
  */
@@ -29,10 +33,7 @@ export async function POST(req: Request) {
   const denied = await requireSignIn(req);
   if (denied) return denied;
 
-  const rl = rateLimit(clientKey(req), RATE_LIMIT, 60_000);
-  if (!rl.ok) return json({ code: "RATE_LIMITED", message: `Too many requests. Try again in ${rl.retryAfterSec}s.` }, 429, { "retry-after": String(rl.retryAfterSec) });
-
-  let body: { input?: unknown; timezone?: unknown };
+  let body: { input?: unknown; timezone?: unknown; context?: unknown; live?: unknown };
   try {
     const raw = await req.text();
     if (raw.length > 8_000) return json({ code: "INPUT_INVALID", message: "Request too large." }, 413);
@@ -40,6 +41,11 @@ export async function POST(req: Request) {
   } catch {
     return json({ code: "INPUT_INVALID", message: "Body must be JSON." }, 400);
   }
+  const live = body.live === true;
+  const context = typeof body.context === "string" ? body.context.slice(0, 800) : undefined;
+
+  const rl = live ? rateLimit(`live:${clientKey(req)}`, LIVE_RATE_LIMIT, 60_000) : rateLimit(clientKey(req), RATE_LIMIT, 60_000);
+  if (!rl.ok) return json({ code: "RATE_LIMITED", message: `Too many requests. Try again in ${rl.retryAfterSec}s.` }, 429, { "retry-after": String(rl.retryAfterSec) });
   const timezone = typeof body.timezone === "string" && body.timezone.length < 64 ? body.timezone : "UTC";
 
   const status = serviceStatus();
@@ -70,7 +76,7 @@ export async function POST(req: Request) {
         }
       };
       try {
-        const report = await verifyText(body.input, deps, { timezone, onEvent: send, signal: req.signal });
+        const report = await verifyText(body.input, deps, { timezone, onEvent: send, signal: req.signal, context });
         // Privacy: log a hash and counts, never the user's text.
         console.info(`[veritas] ${fnv1a(report.input)} claims=${report.claims.length} verdicts=${report.claims.map((c) => c.verdict).join(",")} ms=${Date.now() - started}`);
       } catch (err) {

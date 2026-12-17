@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Copy, KeyRound, LogOut, TriangleAlert, UserRound } from "lucide-react";
+import { Check, Copy, KeyRound, LogOut, Mic, TriangleAlert, UserRound } from "lucide-react";
+import Link from "next/link";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -124,7 +125,13 @@ export function VeritasApp() {
                 Sign in
               </Button>
             )}
-            <StatusDots status={status} />
+            <div className="flex items-center gap-3">
+              <Link href="/debate" className="inline-flex items-center gap-1.5 rounded-lg border border-rule px-3 py-1.5 text-sm text-fg hover:border-ice/50">
+                <Mic className="size-4 text-ice" aria-hidden />
+                Debate mode
+              </Link>
+              <StatusDots status={status} />
+            </div>
           </div>
         </header>
 
